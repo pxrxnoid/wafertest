@@ -19,10 +19,14 @@ export type WaferParams = Readonly<{
   width: number;
 }>;
 
-/** One batched draw: a multi-rect path in one color. */
-export type WaferShape =
-  | Readonly<{ fill: string; h: number; kind: "rect"; opacity: number; w: number; x: number; y: number }>
-  | Readonly<{ d: string; fill: string; kind: "path"; opacity: number }>;
+/** One batched draw: a multi-part path with one fill and/or stroke style. */
+export type WaferShape = Readonly<{
+  d: string;
+  fill: string | null;
+  opacity: number;
+  stroke: string | null;
+  strokeWidth: number;
+}>;
 
 export type WaferSection = Readonly<{ elementCount: number; id: string; shapes: readonly WaferShape[] }>;
 
@@ -40,7 +44,7 @@ const MAX_SECTIONS = 900;
 
 type Rect = { h: number; w: number; x: number; y: number };
 
-function hashString(text: string): number {
+export function hashString(text: string): number {
   let hash = 2166136261;
   for (let index = 0; index < text.length; index += 1) {
     hash ^= text.charCodeAt(index);
@@ -49,7 +53,7 @@ function hashString(text: string): number {
   return hash >>> 0;
 }
 
-function createRandom(seed: number): () => number {
+export function createRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -60,7 +64,7 @@ function createRandom(seed: number): () => number {
   };
 }
 
-function hash01(a: number, b: number): number {
+export function hash01(a: number, b: number): number {
   let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35);
   h ^= h >>> 13;
   h = Math.imul(h, 0x27d4eb2f);
@@ -72,7 +76,7 @@ function fract(value: number): number {
   return value - Math.floor(value);
 }
 
-function num(value: number): string {
+export function num(value: number): string {
   return String(Math.round(value * 100) / 100);
 }
 
@@ -205,8 +209,9 @@ class ShapeBatch {
       shapes.push({
         d: this.buckets.get(bucket)!.join(""),
         fill: waferRampColor(ramp, bucket, lightness),
-        kind: "path",
         opacity: 1,
+        stroke: null,
+        strokeWidth: 0,
       });
     }
   }

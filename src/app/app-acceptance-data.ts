@@ -20,6 +20,9 @@ export const appTransferMode: ToolcraftTransferMode = {
 const waferRequestText =
   "ok, i want to build an app that can create patterns like this (obviously npoooot as detailed) basically i think its a canvas divided into sections (some sections can be divided into sections too) and inside these sections are square/rectangle grid patterns of different sizes, of different holographic colors. use some golden ration or whatever so it looks structured, not just random and all over the place. i want a few size options 1:1, 16:9 and something in between, it should not jsut crop, but the pattern/secitons should adapt to the new ratio kind of like auto layout, maybe removeing some secitons if they squeeze too small. liek there alwas should be some consitten margin from all sides of the canvas. so for settings i want this (ratio) density, like some of the squares just disappear if the density is lower, if its 100, then all are visible. and scale. so basicaly if scal is at 10, there are a looot of sections, a lot of squares and details, if its 1000, then its like zoomed in, but still not jsut corped, but adapts to the correct size. and export png, svg. maybe some color options.";
 
+const modeRequestText =
+  "ok good, now i want a different mode, add some switch on top. check the references, i think pretty straightforward, similar settings to first mode, maybe like a button to generate random. drop the animations, build a generator in tatic for now. notice there are not just squares, but dotc, circles, lines, rombs, andgled lines, etc. just try to copy as much as possible";
+
 export const appProductReadiness: ToolcraftProductReadiness = {
   exportIntent: {
     image: {
@@ -46,9 +49,9 @@ export const appProductReadiness: ToolcraftProductReadiness = {
   mode: "product",
   productName: "Wafer",
   productSummary:
-    "Generates holographic chip-die patterns: golden-ratio sections, nested sub-sections and square/rectangle cell grids that re-layout to the canvas ratio.",
+    "Generates holographic chip-die patterns (Wafer mode) and static PCB circuit-board patterns (Circuit mode) that re-layout to the canvas ratio.",
   requestedBehavior:
-    "Seed, Scale, Density and Gap drive a deterministic recursive section layout that adapts to 1:1, 4:3 and 16:9 canvases with one gap used between sections and on every edge; Palette, Hue shift and Iridescence color it on a black background; PNG/JPG and SVG export the result.",
+    "A Mode switch picks Wafer or Circuit. Seed, Randomize, Scale, Density and Gap drive both deterministic layouts with one gap between zones and on every edge; Wafer adds Palette, Hue shift and Iridescence; Circuit adds Palette, Traces, Copper and Grid for ICs, BGA, vias, dots, circles, rhombs and chamfered traces. PNG/JPG and SVG export the result.",
   viewInteraction: {
     mode: "non-spatial",
     reason: "The product is a flat two-dimensional vector pattern with no 3D scene or model.",
@@ -91,14 +94,47 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     title: "Background",
   },
   {
-    entity: "Die Layout",
+    entity: "Pattern",
+    entityId: "pattern",
+    finiteSelectors: [
+      {
+        affectedTargets: [
+          "color.palette",
+          "color.hueShift",
+          "color.iridescence",
+          "circuit.palette",
+          "circuit.traces",
+          "circuit.copper",
+          "circuit.grid",
+        ],
+        productMode: {
+          request: {
+            messageRef: "conversation-65b6c174-c09b-4154-9a5c-ff5c52c36d4a/user-message-circuit-mode",
+            messageText: modeRequestText,
+            quote: "i want a different mode, add some switch on top",
+            source: "user-message",
+          },
+          sharedTargets: ["layout.seed", "layout.randomize", "layout.scale", "layout.density", "layout.gap"],
+        },
+        reason: "Mode switches between the Wafer and Circuit generators and their color/style sections.",
+        role: "branch",
+        target: "scene.mode",
+      },
+    ],
+    groupingReason: "The explicitly requested application mode selector sits alone right after Setup.",
+    id: "pattern",
+    targets: ["scene.mode"],
+    title: "Pattern",
+  },
+  {
+    entity: "Layout",
     entityId: "layout",
     finiteSelectors: [],
     groupingReason:
-      "Seed, scale, density and gap all shape the generated section geometry and reset together.",
+      "Seed, randomize, scale, density and gap shape the generated geometry in both modes and reset together.",
     id: "layout",
-    targets: ["layout.seed", "layout.scale", "layout.density", "layout.gap"],
-    title: "Die Layout",
+    targets: ["layout.seed", "layout.randomize", "layout.scale", "layout.density", "layout.gap"],
+    title: "Layout",
   },
   {
     entity: "Holo Color",
@@ -114,5 +150,20 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     id: "holo-color",
     targets: ["color.palette", "color.hueShift", "color.iridescence"],
     title: "Holo Color",
+  },
+  {
+    entity: "Circuit Board",
+    entityId: "circuit",
+    finiteSelectors: [
+      {
+        reason: "Palette swaps board colors without changing which peer controls apply.",
+        role: "parameter",
+        target: "circuit.palette",
+      },
+    ],
+    groupingReason: "Palette, trace amount, copper pours and grid together style the circuit board.",
+    id: "circuit",
+    targets: ["circuit.palette", "circuit.traces", "circuit.copper", "circuit.grid"],
+    title: "Circuit Board",
   },
 ];

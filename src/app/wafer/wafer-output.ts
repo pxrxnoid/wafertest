@@ -3,20 +3,19 @@ import type {
   ToolcraftProductSvgExportRenderer,
 } from "@/toolcraft/runtime";
 
-import { buildWaferModel, readWaferParams, type WaferModel } from "./wafer-model";
+import { buildPatternModel } from "./pattern-model";
+import type { WaferModel } from "./wafer-model";
 
 type ReadonlyStateLike = Readonly<{
   canvas: Readonly<{ size: Readonly<{ height: number; width: number }> }>;
   values: Readonly<Record<string, unknown>>;
 }>;
 
-export function buildWaferModelFromState(state: ReadonlyStateLike): WaferModel {
-  return buildWaferModel(
-    readWaferParams((target) => state.values[target], state.canvas.size),
-  );
+export function buildModelFromState(state: ReadonlyStateLike): WaferModel {
+  return buildPatternModel((target) => state.values[target], state.canvas.size);
 }
 
-/** Product geometry spans exactly the saved artboard: margins are part of the design. */
+/** Product geometry spans exactly the saved artboard. */
 export function waferSceneRect(state: ReadonlyStateLike) {
   const { height, width } = state.canvas.size;
   return { height, width, x: -width / 2, y: -height / 2 };
@@ -28,18 +27,24 @@ export const waferRasterRenderer: ToolcraftProductExportRenderer = {
   baseFileName: "wafer",
   renderFrame: ({ context, frame, signal, state }) => {
     signal.throwIfAborted();
-    const model = buildWaferModelFromState(state);
+    const model = buildModelFromState(state);
     context.save();
     context.translate(frame.x, frame.y);
     context.scale(frame.width / model.width, frame.height / model.height);
+    context.lineCap = "round";
+    context.lineJoin = "round";
     for (const section of model.sections) {
       for (const shape of section.shapes) {
+        const path = new Path2D(shape.d);
         context.globalAlpha = shape.opacity;
-        context.fillStyle = shape.fill;
-        if (shape.kind === "rect") {
-          context.fillRect(shape.x, shape.y, shape.w, shape.h);
-        } else {
-          context.fill(new Path2D(shape.d));
+        if (shape.fill) {
+          context.fillStyle = shape.fill;
+          context.fill(path);
+        }
+        if (shape.stroke) {
+          context.strokeStyle = shape.stroke;
+          context.lineWidth = shape.strokeWidth;
+          context.stroke(path);
         }
       }
     }
@@ -51,32 +56,27 @@ export const waferSvgRenderer: ToolcraftProductSvgExportRenderer = {
   baseFileName: "wafer",
   renderFrame: ({ container, frame, signal, state }) => {
     signal.throwIfAborted();
-    const model = buildWaferModelFromState(state);
+    const model = buildModelFromState(state);
     const doc = container.ownerDocument;
     const root = doc.createElementNS(SVG_NS, "g");
-    root.setAttribute("data-wafer-pattern", "true");
     root.setAttribute(
       "transform",
       `translate(${frame.x} ${frame.y}) scale(${frame.width / model.width} ${frame.height / model.height})`,
     );
+    root.setAttribute("stroke-linecap", "round");
+    root.setAttribute("stroke-linejoin", "round");
     for (const section of model.sections) {
       const group = doc.createElementNS(SVG_NS, "g");
       group.setAttribute("id", section.id);
       for (const shape of section.shapes) {
-        const node =
-          shape.kind === "rect"
-            ? doc.createElementNS(SVG_NS, "rect")
-            : doc.createElementNS(SVG_NS, "path");
-        if (shape.kind === "rect") {
-          node.setAttribute("x", String(shape.x));
-          node.setAttribute("y", String(shape.y));
-          node.setAttribute("width", String(shape.w));
-          node.setAttribute("height", String(shape.h));
-        } else {
-          node.setAttribute("d", shape.d);
+        const node = doc.createElementNS(SVG_NS, "path");
+        node.setAttribute("d", shape.d);
+        node.setAttribute("fill", shape.fill ?? "none");
+        if (shape.stroke) {
+          node.setAttribute("stroke", shape.stroke);
+          node.setAttribute("stroke-width", String(shape.strokeWidth));
         }
-        node.setAttribute("fill", shape.fill);
-        if (shape.opacity < 1) node.setAttribute("fill-opacity", String(shape.opacity));
+        if (shape.opacity < 1) node.setAttribute("opacity", String(shape.opacity));
         group.append(node);
       }
       root.append(group);

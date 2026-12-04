@@ -4,9 +4,19 @@
 
 Mode: product
 
-Active change: wafer-gap-cleanup
+Active change: circuit-mode
 
 ## Decision Trail
+
+### circuit-mode
+
+- Entry type: focused
+- Change ID: circuit-mode
+- Request: Add a second, static PCB/circuit-board mode behind a switch at the top (reference: one PCB image and two mp4 animations; animations dropped by the user), with settings similar to Wafer mode and a Randomize button, also added to Wafer mode.
+- Changed owner: src/app/wafer/circuit-model.ts (new generator: dot grid, copper pours, ICs incl. 45° diamonds, QFN, BGA, headers, passives, vias, circles, dot crosses, dashes, hatch, chamfered/45° traces, buses, board outline), src/app/wafer/pattern-model.ts (mode dispatch), src/app/app-schema.ts (Pattern Mode switch, Randomize action, Circuit Board section), src/app/app-composition.tsx (Randomize panel action sets a new seed).
+- User-visible result: Mode Wafer/Circuit; shared Seed/Randomize/Scale/Density/Gap; Circuit adds Palette, Traces, Copper, Grid; PNG/JPG and SVG export work in both modes.
+- Verification: Typecheck, production build and manual in-app browser check of Circuit mode and Randomize.
+- Risks: The two videos were used only as static visual references at the user's request ("drop the animations"); no reference:study run was done.
 
 ### wafer-gap-cleanup
 

@@ -6,10 +6,20 @@ import {
 
 import appDefaults from "./app-defaults.json" with { type: "json" };
 import { appIdentity } from "./app-identity";
+import { circuitPaletteOptions } from "./wafer/circuit-model";
+import { circuitDefaults } from "./wafer/pattern-model";
 import { waferDefaults } from "./wafer/wafer-model";
 import { waferPaletteOptions } from "./wafer/wafer-palettes";
 
 const always = { mode: "always" } as const;
+const waferOnly = {
+  all: [{ equals: "wafer", target: "scene.mode" }],
+  mode: "conditional",
+} as const;
+const circuitOnly = {
+  all: [{ equals: "circuit", target: "scene.mode" }],
+  mode: "conditional",
+} as const;
 
 const liveOutput = {
   performanceReason:
@@ -54,12 +64,32 @@ export const appSchema = defineToolcraft({
           },
           {
             controls: {
+              mode: {
+                ...liveOutput,
+                applicability: always,
+                defaultValue: "wafer",
+                keyframeable: false,
+                label: "Mode",
+                options: [
+                  { label: "Wafer", value: "wafer" },
+                  { label: "Circuit", value: "circuit" },
+                ],
+                orderRole: "mode",
+                target: "scene.mode",
+                type: "segmented",
+              },
+            },
+            id: "pattern",
+            title: "Pattern",
+          },
+          {
+            controls: {
               seed: {
                 ...liveOutput,
                 applicability: always,
                 defaultValue: waferDefaults.seed,
                 description:
-                  "Picks a different deterministic arrangement of golden-ratio sections and block types.",
+                  "Picks a different deterministic arrangement of sections and components.",
                 label: "Seed",
                 max: 999,
                 min: 1,
@@ -68,6 +98,16 @@ export const appSchema = defineToolcraft({
                 step: 1,
                 target: "layout.seed",
                 type: "slider",
+              },
+              randomize: {
+                ...liveOutput,
+                actions: [{ icon: "shuffle", label: "Randomize", value: "randomize" }],
+                applicability: always,
+                description: "Picks a new random seed for the current mode.",
+                label: "Generate",
+                orderRole: "action",
+                target: "layout.randomize",
+                type: "actions",
               },
               scale: {
                 applicability: always,
@@ -120,13 +160,13 @@ export const appSchema = defineToolcraft({
               },
             },
             id: "layout",
-            title: "Die Layout",
+            title: "Layout",
           },
           {
             controls: {
               palette: {
                 ...liveOutput,
-                applicability: always,
+                applicability: waferOnly,
                 defaultValue: waferDefaults.palette,
                 label: "Palette",
                 options: waferPaletteOptions.map((option) => ({ ...option })),
@@ -136,7 +176,7 @@ export const appSchema = defineToolcraft({
               },
               hueShift: {
                 ...liveOutput,
-                applicability: always,
+                applicability: waferOnly,
                 defaultValue: waferDefaults.hueShift,
                 description: "Rotates every palette color around the hue wheel.",
                 label: "Hue shift",
@@ -151,7 +191,7 @@ export const appSchema = defineToolcraft({
               },
               iridescence: {
                 ...liveOutput,
-                applicability: always,
+                applicability: waferOnly,
                 defaultValue: waferDefaults.iridescence,
                 description:
                   "Strength of the diagonal rainbow banding that sweeps across sections, like light on a wafer.",
@@ -168,6 +208,62 @@ export const appSchema = defineToolcraft({
             },
             id: "holo-color",
             title: "Holo Color",
+          },
+          {
+            controls: {
+              circuitPalette: {
+                ...liveOutput,
+                applicability: circuitOnly,
+                defaultValue: circuitDefaults.palette,
+                label: "Palette",
+                options: circuitPaletteOptions.map((option) => ({ ...option })),
+                orderRole: "mode",
+                target: "circuit.palette",
+                type: "select",
+              },
+              traces: {
+                ...liveOutput,
+                applicability: circuitOnly,
+                defaultValue: circuitDefaults.traces,
+                description: "How many routed traces and buses connect the components.",
+                label: "Traces",
+                max: 100,
+                min: 0,
+                orderRole: "strength",
+                sliderValueKind: "continuous",
+                step: 1,
+                target: "circuit.traces",
+                type: "slider",
+                unit: "%",
+              },
+              copper: {
+                ...liveOutput,
+                applicability: circuitOnly,
+                defaultValue: circuitDefaults.copper,
+                description: "Amount of filled copper-pour areas behind components.",
+                label: "Copper",
+                max: 100,
+                min: 0,
+                orderRole: "strength",
+                sliderValueKind: "continuous",
+                step: 1,
+                target: "circuit.copper",
+                type: "slider",
+                unit: "%",
+              },
+              grid: {
+                ...liveOutput,
+                applicability: circuitOnly,
+                defaultValue: circuitDefaults.grid,
+                description: "Shows the dot and cross grid behind the board.",
+                label: "Grid",
+                orderRole: "mode",
+                target: "circuit.grid",
+                type: "switch",
+              },
+            },
+            id: "circuit",
+            title: "Circuit Board",
           },
         ],
         title: "Wafer",
