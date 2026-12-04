@@ -48,7 +48,7 @@ export const appProductReadiness: ToolcraftProductReadiness = {
   productSummary:
     "Generates holographic chip-die patterns: golden-ratio sections, nested sub-sections and square/rectangle cell grids that re-layout to the canvas ratio.",
   requestedBehavior:
-    "Seed, Scale, Density, Margin and Pad ring drive a deterministic recursive section layout that adapts to 1:1, 4:3 and 16:9 canvases with a constant margin; Palette, Hue shift and Iridescence color it; PNG/JPG and SVG export the result.",
+    "Seed, Scale, Density and Gap drive a deterministic recursive section layout that adapts to 1:1, 4:3 and 16:9 canvases with one gap used between sections and on every edge; Palette, Hue shift and Iridescence color it on a black background; PNG/JPG and SVG export the result.",
   viewInteraction: {
     mode: "non-spatial",
     reason: "The product is a flat two-dimensional vector pattern with no 3D scene or model.",
@@ -95,9 +95,9 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     entityId: "layout",
     finiteSelectors: [],
     groupingReason:
-      "Seed, scale, density, margin and pad ring all shape the generated section geometry and reset together.",
+      "Seed, scale, density and gap all shape the generated section geometry and reset together.",
     id: "layout",
-    targets: ["layout.seed", "layout.scale", "layout.density", "layout.margin", "layout.padRing"],
+    targets: ["layout.seed", "layout.scale", "layout.density", "layout.gap"],
     title: "Die Layout",
   },
   {

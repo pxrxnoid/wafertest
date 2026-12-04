@@ -4,9 +4,19 @@
 
 Mode: product
 
-Active change: wafer-first-delivery
+Active change: wafer-gap-cleanup
 
 ## Decision Trail
+
+### wafer-gap-cleanup
+
+- Entry type: focused
+- Change ID: wafer-gap-cleanup
+- Request: Fewer settings; no colored backgrounds/outlines behind sections; one pure black background; replace Margin and the other layout extras with a single Gap used between sections and on the canvas edges; remove the edge pad ring; keep Iridescence.
+- Changed owner: src/app/wafer/wafer-model.ts (pixel-based subdivision with one gap, cells fitted edge-to-edge inside each section, no section substrate, no pad ring), src/app/app-schema.ts (Gap replaces Margin and Pad ring; Background defaults to #000000).
+- User-visible result: Sections are only their colored cells on pure black, separated by exactly Gap px, with the same Gap on every canvas edge.
+- Verification: Typecheck, production build and manual in-app browser check.
+- Risks: None: the protected acceptance gate is still not run, as recorded in the first entry.
 
 ### wafer-first-delivery
 

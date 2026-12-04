@@ -9,18 +9,17 @@ import {
 
 export type WaferParams = Readonly<{
   density: number;
+  gap: number;
   height: number;
   hueShift: number;
   iridescence: number;
-  margin: number;
-  padRing: boolean;
   palette: WaferPaletteId;
   scale: number;
   seed: number;
   width: number;
 }>;
 
-/** One batched draw: either a filled rectangle or a multi-rect path in one color. */
+/** One batched draw: a multi-rect path in one color. */
 export type WaferShape =
   | Readonly<{ fill: string; h: number; kind: "rect"; opacity: number; w: number; x: number; y: number }>
   | Readonly<{ d: string; fill: string; kind: "path"; opacity: number }>;
@@ -36,11 +35,10 @@ export type WaferModel = Readonly<{
 
 const GOLDEN = 0.6180339887;
 const MIN_SECTION_UNITS = 7;
-const GUTTER_UNITS = 2;
 const MAX_DEPTH = 16;
 const MAX_SECTIONS = 900;
 
-type URect = { h: number; w: number; x: number; y: number };
+type Rect = { h: number; w: number; x: number; y: number };
 
 function hashString(text: string): number {
   let hash = 2166136261;
@@ -82,27 +80,31 @@ export function waferUnitSize(scale: number): number {
   return 2.4 + scale * 0.034;
 }
 
-type Leaf = { key: string; rect: URect };
+type Leaf = { key: string; rect: Rect };
 
 /**
- * Recursive golden-ratio subdivision in integer grid units. Equal repeated splits
- * share one content key so repeated blocks (like memory banks) render identically.
+ * Recursive golden-ratio subdivision in pixels. Every split leaves exactly `gap`
+ * between siblings. Equal repeated splits share one content key so repeated
+ * banks render identically.
  */
 function subdivide(
-  rect: URect,
+  rect: Rect,
   depth: number,
   key: string,
   seed: number,
+  unit: number,
+  gap: number,
   leaves: Leaf[],
 ): void {
   const random = createRandom(hashString(`${seed}:${key}`));
-  const canSplitW = rect.w >= MIN_SECTION_UNITS * 2 + GUTTER_UNITS;
-  const canSplitH = rect.h >= MIN_SECTION_UNITS * 2 + GUTTER_UNITS;
-  // Sections stop subdividing near a target size measured in grid units, so a smaller
-  // unit (low Scale) yields many more sections and a larger unit yields fewer.
-  const targetUnits = 16 + random() * 34;
-  const smallEnough = rect.w <= targetUnits && rect.h <= targetUnits * 1.3;
-  const earlyStop = depth >= 3 && rect.w * rect.h < targetUnits * targetUnits * 2.5 && random() < 0.18;
+  const minSize = MIN_SECTION_UNITS * unit;
+  const canSplitW = rect.w >= minSize * 2 + gap;
+  const canSplitH = rect.h >= minSize * 2 + gap;
+  // Sections stop near a target size in cell units: a small unit (low Scale)
+  // yields many sections, a large unit yields few.
+  const target = (16 + random() * 34) * unit;
+  const smallEnough = rect.w <= target && rect.h <= target * 1.3;
+  const earlyStop = depth >= 3 && rect.w * rect.h < target * target * 2.5 && random() < 0.18;
   if (
     depth >= MAX_DEPTH ||
     leaves.length >= MAX_SECTIONS ||
@@ -114,53 +116,53 @@ function subdivide(
     return;
   }
 
-  const preferWidth = rect.w / Math.max(1, rect.h) >= 1;
-  let splitAlongWidth = random() < 0.82 ? preferWidth : !preferWidth;
-  if (splitAlongWidth && !canSplitW) splitAlongWidth = false;
-  if (!splitAlongWidth && !canSplitH) splitAlongWidth = true;
+  const preferWidth = rect.w >= rect.h;
+  let alongWidth = random() < 0.82 ? preferWidth : !preferWidth;
+  if (alongWidth && !canSplitW) alongWidth = false;
+  if (!alongWidth && !canSplitH) alongWidth = true;
 
-  const length = splitAlongWidth ? rect.w : rect.h;
+  const length = alongWidth ? rect.w : rect.h;
   const mode = random();
   const parts: { key: string; offset: number; size: number }[] = [];
 
   if (mode < 0.24) {
-    // Repeated identical banks.
-    const maxCount = Math.floor((length + GUTTER_UNITS) / (MIN_SECTION_UNITS + GUTTER_UNITS));
+    const maxCount = Math.floor((length + gap) / (minSize + gap));
     const count = Math.min(maxCount, 2 + Math.floor(random() * 3));
     if (count >= 2) {
-      const size = Math.floor((length - GUTTER_UNITS * (count - 1)) / count);
+      const size = (length - gap * (count - 1)) / count;
       const sharedKey = `${key}r${count}`;
       for (let index = 0; index < count; index += 1) {
-        parts.push({ key: sharedKey, offset: index * (size + GUTTER_UNITS), size });
+        parts.push({ key: sharedKey, offset: index * (size + gap), size });
       }
     }
   }
 
   if (parts.length === 0) {
-    const ratio = mode < 0.82 ? (random() < 0.5 ? GOLDEN : 1 - GOLDEN) : random() < 0.5 ? 0.5 : GOLDEN * GOLDEN;
-    let first = Math.round((length - GUTTER_UNITS) * ratio);
-    first = Math.max(MIN_SECTION_UNITS, Math.min(length - GUTTER_UNITS - MIN_SECTION_UNITS, first));
-    const second = length - GUTTER_UNITS - first;
-    if (first < MIN_SECTION_UNITS || second < MIN_SECTION_UNITS) {
+    const ratio =
+      mode < 0.82 ? (random() < 0.5 ? GOLDEN : 1 - GOLDEN) : random() < 0.5 ? 0.5 : GOLDEN * GOLDEN;
+    const available = length - gap;
+    const first = Math.max(minSize, Math.min(available - minSize, Math.round(available * ratio)));
+    const second = available - first;
+    if (first < minSize || second < minSize) {
       leaves.push({ key, rect });
       return;
     }
     parts.push({ key: `${key}a`, offset: 0, size: first });
-    parts.push({ key: `${key}b`, offset: first + GUTTER_UNITS, size: second });
+    parts.push({ key: `${key}b`, offset: first + gap, size: second });
   }
 
   for (const part of parts) {
-    const child: URect = splitAlongWidth
+    const child: Rect = alongWidth
       ? { h: rect.h, w: part.size, x: rect.x + part.offset, y: rect.y }
       : { h: part.size, w: rect.w, x: rect.x, y: rect.y + part.offset };
-    subdivide(child, depth + 1, part.key, seed, leaves);
+    subdivide(child, depth + 1, part.key, seed, unit, gap, leaves);
   }
 }
 
 type LeafKind = "cells" | "array" | "bars" | "logic" | "solid" | "rings";
 
-function chooseKind(random: () => number, rect: URect): LeafKind {
-  const area = rect.w * rect.h;
+function chooseKind(random: () => number, rect: Rect, unit: number): LeafKind {
+  const area = (rect.w / unit) * (rect.h / unit);
   const roll = random();
   if (area > 900 && roll < 0.3) return "array";
   if (roll < 0.42) return "cells";
@@ -170,11 +172,24 @@ function chooseKind(random: () => number, rect: URect): LeafKind {
   return "rings";
 }
 
+/**
+ * Fits repeated items into `length` so the first starts at 0 and the last ends
+ * exactly at `length` (no stray padding inside a section).
+ */
+function fitGrid(length: number, pitch: number, fill: number) {
+  const count = Math.max(1, Math.floor(length / pitch));
+  if (count === 1) return { count, size: length, step: 0 };
+  const spacing = pitch * (1 - fill);
+  const size = (length - spacing * (count - 1)) / count;
+  return { count, size, step: size + spacing };
+}
+
 class ShapeBatch {
   private readonly buckets = new Map<number, string[]>();
   count = 0;
 
   add(bucket: number, x: number, y: number, w: number, h: number): void {
+    if (w <= 0 || h <= 0) return;
     let list = this.buckets.get(bucket);
     if (!list) {
       list = [];
@@ -184,25 +199,20 @@ class ShapeBatch {
     this.count += 1;
   }
 
-  flush(ramp: WaferRamp, lightness: number, opacity: number, shapes: WaferShape[]): void {
+  flush(ramp: WaferRamp, lightness: number, shapes: WaferShape[]): void {
     const keys = [...this.buckets.keys()].sort((a, b) => a - b);
     for (const bucket of keys) {
       shapes.push({
         d: this.buckets.get(bucket)!.join(""),
         fill: waferRampColor(ramp, bucket, lightness),
         kind: "path",
-        opacity,
+        opacity: 1,
       });
     }
   }
 }
 
-type ColorField = Readonly<{
-  angleCos: number;
-  angleSin: number;
-  iridescence: number;
-  wavelength: number;
-}>;
+type ColorField = Readonly<{ angleCos: number; angleSin: number; iridescence: number; wavelength: number }>;
 
 function colorBucket(field: ColorField, phase: number, x: number, y: number, jitter: number): number {
   const band = ((x * field.angleCos + y * field.angleSin) / field.wavelength) * field.iridescence;
@@ -213,35 +223,18 @@ function emitLeaf(
   leaf: Leaf,
   index: number,
   unit: number,
-  originX: number,
-  originY: number,
   params: WaferParams,
   ramp: WaferRamp,
   field: ColorField,
 ): WaferSection {
   const random = createRandom(hashString(`${params.seed}:leaf:${leaf.key}`));
   const keyHash = hashString(leaf.key);
-  const kind = chooseKind(random, leaf.rect);
+  const kind = chooseKind(random, leaf.rect, unit);
   const phase = random();
-  const lightness = 0.78 + random() * 0.34;
+  const lightness = 0.82 + random() * 0.3;
   const density = params.density / 100;
-  const shapes: WaferShape[] = [];
   const batch = new ShapeBatch();
-
-  const px = originX + leaf.rect.x * unit;
-  const py = originY + leaf.rect.y * unit;
-  const pw = leaf.rect.w * unit;
-  const ph = leaf.rect.h * unit;
-
-  shapes.push({
-    fill: waferRampColor(ramp, Math.floor(phase * WAFER_COLOR_BUCKETS), 0.3),
-    h: ph,
-    kind: "rect",
-    opacity: 0.38,
-    w: pw,
-    x: px,
-    y: py,
-  });
+  const { h: ih, w: iw, x: ix, y: iy } = leaf.rect;
 
   let element = 0;
   const place = (x: number, y: number, w: number, h: number) => {
@@ -251,156 +244,100 @@ function emitLeaf(
     batch.add(colorBucket(field, phase, x + w / 2, y + h / 2, visibility), x, y, w, h);
   };
 
-  const inset = unit;
-  const ix = px + inset;
-  const iy = py + inset;
-  const iw = pw - inset * 2;
-  const ih = ph - inset * 2;
-
   if (kind === "cells") {
     const pitchUnits = [1, 1, 1, 2, 3][Math.floor(random() * 5)]!;
-    const pitch = pitchUnits * unit;
-    const aspect = random() < 0.65 ? 1 : random() < 0.5 ? 0.5 : 2;
-    const pitchX = aspect >= 1 ? pitch : pitch * 0.5 * 2;
-    const pitchY = aspect >= 1 ? pitch / aspect : pitch;
+    const aspectRoll = random();
+    const pitchX = pitchUnits * unit * (aspectRoll > 0.82 ? 2 : 1);
+    const pitchY = pitchUnits * unit * (aspectRoll > 0.65 && aspectRoll <= 0.82 ? 2 : 1);
     const fill = 0.62 + random() * 0.22;
-    const cols = Math.max(1, Math.floor(iw / pitchX));
-    const rows = Math.max(1, Math.floor(ih / pitchY));
-    const ox = ix + (iw - cols * pitchX) / 2;
-    const oy = iy + (ih - rows * pitchY) / 2;
-    for (let row = 0; row < rows; row += 1) {
-      for (let col = 0; col < cols; col += 1) {
-        place(ox + col * pitchX, oy + row * pitchY, pitchX * fill, pitchY * fill);
+    const gx = fitGrid(iw, pitchX, fill);
+    const gy = fitGrid(ih, pitchY, fill);
+    for (let row = 0; row < gy.count; row += 1) {
+      for (let col = 0; col < gx.count; col += 1) {
+        place(ix + col * gx.step, iy + row * gy.step, gx.size, gy.size);
       }
     }
   } else if (kind === "array") {
     const ratio = iw / Math.max(1, ih);
     const banksX = Math.max(1, Math.min(4, Math.round(ratio * (1 + Math.floor(random() * 2)))));
     const banksY = Math.max(1, Math.min(4, Math.round((1 / ratio) * (1 + Math.floor(random() * 2)))));
-    const gap = unit;
-    const bankW = (iw - gap * (banksX - 1)) / banksX;
-    const bankH = (ih - gap * (banksY - 1)) / banksY;
-    const pitchX = unit * (random() < 0.5 ? 0.5 : 1);
-    const pitchY = unit * 0.5;
+    const bankGap = unit;
+    const bankW = (iw - bankGap * (banksX - 1)) / banksX;
+    const bankH = (ih - bankGap * (banksY - 1)) / banksY;
+    const gx = fitGrid(bankW, unit * (random() < 0.5 ? 0.5 : 1), 0.78);
+    const gy = fitGrid(bankH, unit * 0.5, 0.7);
     for (let by = 0; by < banksY; by += 1) {
       for (let bx = 0; bx < banksX; bx += 1) {
-        const bxp = ix + bx * (bankW + gap);
-        const byp = iy + by * (bankH + gap);
-        const cols = Math.max(1, Math.floor(bankW / pitchX));
-        const rows = Math.max(1, Math.floor(bankH / pitchY));
-        for (let row = 0; row < rows; row += 1) {
-          for (let col = 0; col < cols; col += 1) {
-            place(bxp + col * pitchX, byp + row * pitchY, pitchX * 0.78, pitchY * 0.7);
+        const ox = ix + bx * (bankW + bankGap);
+        const oy = iy + by * (bankH + bankGap);
+        for (let row = 0; row < gy.count; row += 1) {
+          for (let col = 0; col < gx.count; col += 1) {
+            place(ox + col * gx.step, oy + row * gy.step, gx.size, gy.size);
           }
         }
       }
     }
   } else if (kind === "bars") {
     const vertical = random() < 0.5;
-    const across = vertical ? iw : ih;
-    const along = vertical ? ih : iw;
-    const pitch = unit * (random() < 0.5 ? 0.5 : 1);
-    const barCount = Math.max(1, Math.floor(across / pitch));
-    const segmentUnits = 2 + Math.floor(random() * 6);
-    const segment = Math.min(along, segmentUnits * unit);
-    const segmentsPerBar = Math.max(1, Math.floor(along / segment));
-    for (let bar = 0; bar < barCount; bar += 1) {
-      for (let seg = 0; seg < segmentsPerBar; seg += 1) {
-        const a = bar * pitch;
-        const b = seg * segment;
-        const thick = pitch * 0.6;
-        const len = segment - unit * 0.3;
-        if (vertical) place(ix + a, iy + b, thick, len);
-        else place(ix + b, iy + a, len, thick);
+    const across = fitGrid(vertical ? iw : ih, unit * (random() < 0.5 ? 0.5 : 1), 0.6);
+    const along = fitGrid(vertical ? ih : iw, unit * (2 + Math.floor(random() * 6)), 0.9);
+    for (let bar = 0; bar < across.count; bar += 1) {
+      for (let seg = 0; seg < along.count; seg += 1) {
+        const a = bar * across.step;
+        const b = seg * along.step;
+        if (vertical) place(ix + a, iy + b, across.size, along.size);
+        else place(ix + b, iy + a, along.size, across.size);
       }
     }
   } else if (kind === "logic") {
-    const rowHeight = unit * (random() < 0.5 ? 1 : 1.5);
-    const rows = Math.max(1, Math.floor(ih / rowHeight));
-    for (let row = 0; row < rows; row += 1) {
+    const rows = fitGrid(ih, unit * (random() < 0.5 ? 1 : 1.5), 0.78);
+    const spacing = unit * 0.2;
+    for (let row = 0; row < rows.count; row += 1) {
       const rowRandom = createRandom(hashString(`${leaf.key}:row:${row % 7}`) ^ params.seed);
       let x = 0;
-      while (x < iw) {
-        const w = Math.min(iw - x, unit * (0.5 + Math.floor(rowRandom() * 6) * 0.5));
-        if (w > unit * 0.3) place(ix + x, iy + row * rowHeight, w - unit * 0.2, rowHeight * 0.78);
+      while (x < iw - 0.01) {
+        let w = unit * (0.5 + Math.floor(rowRandom() * 6) * 0.5);
+        if (iw - x - w < unit * 0.6) w = iw - x;
+        const drawW = x + w >= iw - 0.01 ? w : w - spacing;
+        place(ix + x, iy + row * rows.step, drawW, rows.size);
         x += w;
       }
     }
   } else if (kind === "solid") {
-    const stripe = unit * 0.5;
-    const rows = Math.max(1, Math.floor(ih / stripe));
-    const chunk = unit * (4 + Math.floor(random() * 8));
-    const chunks = Math.max(1, Math.ceil(iw / chunk));
-    for (let row = 0; row < rows; row += 1) {
-      for (let c = 0; c < chunks; c += 1) {
-        const x = c * chunk;
-        place(ix + x, iy + row * stripe, Math.min(chunk, iw - x), stripe * 0.82);
+    const rows = fitGrid(ih, unit * 0.5, 0.82);
+    const chunks = fitGrid(iw, unit * (4 + Math.floor(random() * 8)), 0.96);
+    for (let row = 0; row < rows.count; row += 1) {
+      for (let c = 0; c < chunks.count; c += 1) {
+        place(ix + c * chunks.step, iy + row * rows.step, chunks.size, rows.size);
       }
     }
   } else {
     // Concentric rectangular frames made of short segments.
     const step = unit * 1.5;
     const frames = Math.max(1, Math.floor(Math.min(iw, ih) / 2 / step));
+    const t = unit * 0.6;
     for (let frame = 0; frame < frames; frame += 1) {
       const fx = ix + frame * step;
       const fy = iy + frame * step;
       const fw = iw - frame * step * 2;
       const fh = ih - frame * step * 2;
-      const t = unit * 0.6;
-      const seg = unit * 3;
-      for (let x = 0; x < fw; x += seg) {
-        const w = Math.min(seg - unit * 0.4, fw - x);
-        place(fx + x, fy, w, t);
-        place(fx + x, fy + fh - t, w, t);
+      const horizontal = fitGrid(fw, unit * 3, 0.87);
+      for (let s = 0; s < horizontal.count; s += 1) {
+        place(fx + s * horizontal.step, fy, horizontal.size, t);
+        place(fx + s * horizontal.step, fy + fh - t, horizontal.size, t);
       }
-      for (let y = seg; y < fh - seg; y += seg) {
-        const h = Math.min(seg - unit * 0.4, fh - t - y);
-        place(fx, fy + y, t, h);
-        place(fx + fw - t, fy + y, t, h);
+      const vertical = fitGrid(fh - t * 2 - unit * 0.4, unit * 3, 0.87);
+      for (let s = 0; s < vertical.count; s += 1) {
+        const y = fy + t + unit * 0.2 + s * vertical.step;
+        place(fx, y, t, vertical.size);
+        place(fx + fw - t, y, t, vertical.size);
       }
     }
   }
 
-  batch.flush(ramp, lightness, 1, shapes);
-  return { elementCount: batch.count, id: `section-${index}`, shapes };
-}
-
-function emitPadRing(
-  outer: URect,
-  unit: number,
-  originX: number,
-  originY: number,
-  params: WaferParams,
-  ramp: WaferRamp,
-  field: ColorField,
-): WaferSection {
-  const batch = new ShapeBatch();
-  const density = params.density / 100;
-  const padLong = unit * 2;
-  const padShort = unit * 1.2;
-  const pitch = unit * 3;
-  let element = 0;
-  const place = (x: number, y: number, w: number, h: number) => {
-    element += 1;
-    const visibility = hash01(params.seed, element);
-    if (visibility >= Math.max(density, 0.35)) return;
-    batch.add(colorBucket(field, 0.12, x, y, 0), x, y, w, h);
-  };
-  const x0 = originX + outer.x * unit;
-  const y0 = originY + outer.y * unit;
-  const w = outer.w * unit;
-  const h = outer.h * unit;
-  for (let x = pitch; x < w - pitch; x += pitch) {
-    place(x0 + x, y0, padShort, padLong);
-    place(x0 + x, y0 + h - padLong, padShort, padLong);
-  }
-  for (let y = pitch; y < h - pitch; y += pitch) {
-    place(x0, y0 + y, padLong, padShort);
-    place(x0 + w - padLong, y0 + y, padLong, padShort);
-  }
   const shapes: WaferShape[] = [];
-  batch.flush(ramp, 1.05, 1, shapes);
-  return { elementCount: batch.count, id: "pad-ring", shapes };
+  batch.flush(ramp, lightness, shapes);
+  return { elementCount: batch.count, id: `section-${index}`, shapes };
 }
 
 const modelCache = new Map<string, WaferModel>();
@@ -413,11 +350,7 @@ export function buildWaferModel(params: WaferParams): WaferModel {
   const width = Math.max(1, params.width);
   const height = Math.max(1, params.height);
   const unit = waferUnitSize(params.scale);
-  const margin = Math.min(params.margin, Math.min(width, height) / 2 - unit * 4);
-  const cols = Math.max(0, Math.floor((width - margin * 2) / unit));
-  const rows = Math.max(0, Math.floor((height - margin * 2) / unit));
-  const originX = (width - cols * unit) / 2;
-  const originY = (height - rows * unit) / 2;
+  const gap = Math.max(0, Math.min(params.gap, Math.min(width, height) / 4));
   const ramp = buildWaferRamp(params.palette, params.hueShift);
   const angle = (0.3 + (params.seed % 7) * 0.21) * Math.PI;
   const field: ColorField = {
@@ -427,19 +360,14 @@ export function buildWaferModel(params: WaferParams): WaferModel {
     wavelength: Math.max(width, height),
   };
 
+  // The outer edge uses exactly the same gap as between sections.
+  const content: Rect = { h: height - gap * 2, w: width - gap * 2, x: gap, y: gap };
   const sections: WaferSection[] = [];
-  let inner: URect = { h: rows, w: cols, x: 0, y: 0 };
-  if (params.padRing && cols > 16 && rows > 16) {
-    sections.push(emitPadRing(inner, unit, originX, originY, params, ramp, field));
-    const ring = 4;
-    inner = { h: rows - ring * 2, w: cols - ring * 2, x: ring, y: ring };
-  }
-
-  if (inner.w >= MIN_SECTION_UNITS && inner.h >= MIN_SECTION_UNITS) {
+  if (content.w > unit && content.h > unit) {
     const leaves: Leaf[] = [];
-    subdivide(inner, 0, "r", params.seed, leaves);
+    subdivide(content, 0, "r", params.seed, unit, gap, leaves);
     leaves.forEach((leaf, index) => {
-      sections.push(emitLeaf(leaf, index, unit, originX, originY, params, ramp, field));
+      sections.push(emitLeaf(leaf, index, unit, params, ramp, field));
     });
   }
 
@@ -454,8 +382,7 @@ export const waferValueTargets = [
   "layout.seed",
   "layout.scale",
   "layout.density",
-  "layout.margin",
-  "layout.padRing",
+  "layout.gap",
   "color.palette",
   "color.hueShift",
   "color.iridescence",
@@ -470,10 +397,9 @@ function readNumber(read: ValueReader, target: string, fallback: number): number
 
 export const waferDefaults = {
   density: 96,
+  gap: 24,
   hueShift: 0,
   iridescence: 55,
-  margin: 64,
-  padRing: true,
   palette: "die" as WaferPaletteId,
   scale: 100,
   seed: 7,
@@ -484,14 +410,12 @@ export function readWaferParams(
   size: Readonly<{ height: number; width: number }>,
 ): WaferParams {
   const palette = read("color.palette");
-  const padRing = read("layout.padRing");
   return {
     density: readNumber(read, "layout.density", waferDefaults.density),
+    gap: readNumber(read, "layout.gap", waferDefaults.gap),
     height: size.height,
     hueShift: readNumber(read, "color.hueShift", waferDefaults.hueShift),
     iridescence: readNumber(read, "color.iridescence", waferDefaults.iridescence),
-    margin: readNumber(read, "layout.margin", waferDefaults.margin),
-    padRing: typeof padRing === "boolean" ? padRing : waferDefaults.padRing,
     palette: isWaferPaletteId(palette) ? palette : waferDefaults.palette,
     scale: readNumber(read, "layout.scale", waferDefaults.scale),
     seed: Math.round(readNumber(read, "layout.seed", waferDefaults.seed)),
