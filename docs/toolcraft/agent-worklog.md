@@ -1,0 +1,91 @@
+# Toolcraft App Agent Worklog
+
+## Status
+
+Mode: product
+
+Active change: wafer-first-delivery
+
+## Decision Trail
+
+### wafer-first-delivery
+
+- Change ID: wafer-first-delivery
+- Request: Build an app that generates chip-die / wafer patterns: canvas divided into sections and nested sub-sections, square/rectangle grids of different sizes in holographic colors, golden-ratio structure, 1:1 / 16:9 / in-between ratios that re-layout instead of cropping, constant margin, Density, Scale (10 = many sections, 1000 = zoomed in), PNG + SVG export, color options. User asked to minimise testing and spend effort on building.
+- Task type: first product delivery (new Toolcraft app).
+- User-visible result: SVG preview of a deterministic die pattern with Die Layout (Seed, Scale, Density, Margin, Pad ring) and Holo Color (Palette, Hue shift, Iridescence) sections; runtime Aspect ratio / size re-layouts the pattern; Export PNG/JPG/SVG.
+- Source/reference checked: five still reference images supplied in chat (die shot as structure reference; wafer/holographic photos as color references).
+- Reference inputs: None (still images only; no motion reference, so `referenceInputs: []`).
+- Docs/contracts read: workflow.md, core/runtime-boundary.md, assembly-workflow.md, core/control-selection.md, core/layout.md, core/setup-export.md, core/performance.md, schema-reference.md, acceptance-testing.md.
+- Contract rules applied: product output only in `scene.canvasContent`; runtime-owned Background, Aspect ratio and size; `imageExportModule()` + `svgExportModule()` with shared scene-coordinate renderers; built-in schema controls only.
+- View interaction intent: non-spatial (flat 2D vector pattern).
+- Interaction ownership: panel only; there are no canvas editing handles.
+- Decision: Recursive integer-grid subdivision with golden-ratio (0.618/0.382), half and repeated-bank splits; sections stop near a target size measured in grid units so Scale changes the section count; leaves pick cells/array/bars/logic/solid/rings content; colors come from a hue-shifted cyclic palette ramp sampled by a diagonal iridescence field and batched into one SVG path per color bucket.
+- Alternatives rejected: Canvas 2D preview (would need render scale and gives no vector parity with SVG export); a product-owned ratio control (the runtime Aspect ratio already offers 1:1, 4:3, 16:9 and more).
+- State/output mapping: `layout.*` and `color.*` values plus `canvas.size` → `buildWaferModel` → the same shape list drives live SVG, raster export (`scene.rasterFrameRenderer`) and SVG export (`scene.vectorFrameRenderer`).
+- Verification: TypeScript typecheck and `npm run build` pass. Manual in-app browser check of default, Scale 10 and Scale 1000 output, and an SVG export with no console errors. The protected `npm run verify:delivery` gate and browser acceptance rows were not run, by explicit user instruction to skip extensive testing.
+- Risks:
+  - Risk: The acceptance matrix does not yet contain per-control browser rows, so `npm run test` / `verify:delivery` will report missing coverage until they are authored.
+  - Risk: Very low Scale on large canvases produces ~150k cells; the preview stays SVG and may feel slower on weak machines.
+
+## Decisions
+
+### Renderer
+
+- Decision: DOM SVG preview built from batched paths, with a Canvas 2D export path that replays the same shape list.
+- Reason: Vector-native output matches the requested SVG export exactly; batching by color keeps the DOM node count small.
+- Evidence: `src/app/wafer/wafer-model.ts`, `wafer-canvas.tsx`, `wafer-output.ts`.
+
+### View Interaction
+
+- Decision: non-spatial.
+- Reason: Flat 2D pattern, no 3D scene.
+- Evidence: `appProductReadiness.viewInteraction`.
+
+### Interaction Ownership
+
+- Decision: All operations are panel property edits; no canvas handles.
+- Reason: The pattern is generated, not directly manipulated.
+- Evidence: `interactionOwnership: []`.
+
+### Timeline
+
+- Decision: No timeline.
+- Reason: Static pattern; no animation or video requested.
+- Evidence: No timeline module.
+
+### Layers
+
+- Decision: No layers.
+- Reason: No layer workflow requested.
+- Evidence: No layers module.
+
+### Controls
+
+- Decision: Die Layout (Seed, Scale, Density, Margin, Pad ring) and Holo Color (Palette, Hue shift, Iridescence); runtime Setup owns Background and Aspect ratio.
+- Reason: Matches the requested ratio, density, scale and color options.
+- Evidence: `src/app/app-schema.ts`, `appControlSectionInventory`.
+
+### Export
+
+- Decision: Image export (PNG/JPG) and SVG export.
+- Reason: User asked for "export png, svg."
+- Evidence: `appProductReadiness.exportIntent`.
+
+### Performance
+
+- Decision: No measured performance work; Scale is the single workload control.
+- Reason: First delivery runs no measured performance, and the user asked to skip testing.
+- Evidence: Model memoised per parameter set; geometry batched per color bucket.
+
+## Evidence
+
+- Source reviewed: reference images, local Toolcraft docs and runtime export/scene APIs.
+
+## Verification
+
+- Typecheck and production build pass; manual browser inspection only. Protected delivery receipt not produced.
+
+## Risks
+
+- Risk: Protected acceptance and delivery gates not yet satisfied (see Decision Trail).

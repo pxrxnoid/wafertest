@@ -1,0 +1,7 @@
+.waferSvg {
+  display: block;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  width: 100%;
+}
