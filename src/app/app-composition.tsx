@@ -1,20 +1,48 @@
 import { composeToolcraftApp, type ToolcraftPanelActionContext } from "@/toolcraft/runtime/react";
 
 import { appSchema } from "./app-schema";
+import { circuitPaletteOptions, circuitStyleOptions } from "./wafer/circuit-model";
 import { WaferCanvas } from "./wafer/wafer-canvas";
 import { waferRasterRenderer, waferSceneRect, waferSvgRenderer } from "./wafer/wafer-output";
+import { waferPaletteOptions } from "./wafer/wafer-palettes";
+
+function between(min: number, max: number): number {
+  return Math.round(min + Math.random() * (max - min));
+}
+
+function pick<T>(items: readonly { value: T }[]): T {
+  return items[Math.floor(Math.random() * items.length)]!.value;
+}
+
+/** Randomize every product setting except mode, shape and the grid/outline switch. */
+function randomValues(): Record<string, unknown> {
+  return {
+    "circuit.copper": between(0, 90),
+    "circuit.palette": pick(circuitPaletteOptions),
+    "circuit.style": pick(circuitStyleOptions),
+    "circuit.traces": between(30, 100),
+    "color.hueShift": Math.random() < 0.5 ? 0 : between(0, 360),
+    "color.iridescence": between(20, 100),
+    "color.palette": pick(waferPaletteOptions),
+    "layout.density": between(70, 100),
+    "layout.gap": between(0, 64),
+    "layout.scale": between(30, 400),
+    "layout.seed": between(1, 999),
+  };
+}
 
 function handlePanelAction(context: ToolcraftPanelActionContext): void {
   if (context.action.value !== "randomize") return;
-  const current = context.state.values["layout.seed"];
-  let next = 1 + Math.floor(Math.random() * 999);
-  if (next === current) next = (next % 999) + 1;
-  context.dispatch({
-    history: "record",
-    label: "Randomize seed",
-    target: "layout.seed",
-    type: "controls.setValue",
-    value: next,
+  const historyGroup = `randomize-${Date.now()}`;
+  Object.entries(randomValues()).forEach(([target, value], index) => {
+    context.dispatch({
+      history: index === 0 ? "record" : "merge",
+      historyGroup,
+      label: "Randomize",
+      target,
+      type: "controls.setValue",
+      value,
+    });
   });
 }
 

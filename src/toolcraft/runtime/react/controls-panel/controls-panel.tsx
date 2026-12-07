@@ -153,6 +153,8 @@ const localHiddenControlTargets = new Set<string | undefined>([
   "canvas.infinity",
   "canvas.workspaceBackground",
   "export.includeBackground",
+  "canvas.size.width",
+  "canvas.size.height",
 ]);
 function localSectionRank(id: string): number {
   return id === "generate" ? -1 : 0;

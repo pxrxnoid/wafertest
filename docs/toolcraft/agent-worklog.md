@@ -4,9 +4,18 @@
 
 Mode: product
 
-Active change: framework-ui-patch
+Active change: shape-randomize-all
 
 ## Decision Trail
+
+### shape-randomize-all
+
+- Entry type: focused
+- Change ID: shape-randomize-all
+- Request: Randomize every setting except aspect ratio/canvas size; replace aspect-ratio options and size inputs with a Rectangle (16:9) / Square switch; Randomize as a plain button without a section title. User asked to drop the "stretched" report for now.
+- Changed owner: app-composition.tsx (Randomize sets seed, scale, density, gap, wafer palette/hue/iridescence, circuit style/palette/traces/copper as one history step); runtime patches: controls-panel-basic-renderers.tsx (aspectRatio renders a Rectangle/Square segmented), controls-panel.tsx (hides canvas width/height), layout/controls-panel-section.tsx ("generate" renders headerless).
+- Verification: Typecheck, build, browser check of Shape switch (viewBox 1080x1080 ↔ 1920x1080) and Randomize.
+- Risks: Same runtime-patch risks as framework-ui-patch.
 
 ### framework-ui-patch
 

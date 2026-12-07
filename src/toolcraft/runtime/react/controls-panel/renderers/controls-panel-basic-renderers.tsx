@@ -16,7 +16,6 @@ import {
   type ControlChangeMeta,
 } from "@/toolcraft/ui";
 
-import { CanvasAspectRatioControl } from "./controls-panel-aspect-ratio";
 import type { ToolcraftControlSchema } from "../../../schema/types";
 import { isToolcraftBuiltInControlSchema } from "../../../schema/control-schema";
 import {
@@ -71,16 +70,31 @@ export function renderBasicControl({
 }: BasicControlRenderArgs): React.ReactNode | null {
   if (!isToolcraftBuiltInControlSchema(control)) return null;
   switch (control.type) {
-    case "aspectRatio":
+    case "aspectRatio": {
+      // Local wafer patch: only Rectangle (16:9) or Square instead of the full ratio editor.
+      const current =
+        typeof value === "object" && value !== null && (value as { value?: unknown }).value === "1:1"
+          ? "square"
+          : "rectangle";
       return (
-        <CanvasAspectRatioControl
-          defaultValue={control.defaultValue}
+        <Segmented
           key={id}
-          name={name}
-          onValueChange={commit}
-          value={value}
+          name="Shape"
+          onValueChange={(next) =>
+            commit(
+              next === "square"
+                ? { height: 1, mode: "preset", value: "1:1", width: 1 }
+                : { height: 9, mode: "preset", value: "16:9", width: 16 },
+            )
+          }
+          options={[
+            { label: "Rectangle", value: "rectangle" },
+            { label: "Square", value: "square" },
+          ]}
+          value={current}
         />
       );
+    }
 
     case "anchorGrid":
       return withKeyframeLabelAction({

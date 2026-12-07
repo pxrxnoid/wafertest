@@ -280,7 +280,9 @@ export const ControlsPanelSection = React.memo(function ControlsPanelSection({
   vectorPadShape,
 }: ControlsPanelSectionProps): React.JSX.Element {
   const renderableEntries = getControlsPanelRenderableEntries(entries);
-  const isDefaultsSection = section.id === toolcraftRuntimeDefaultsSectionId;
+  // Local wafer patch: the "generate" section is a bare button row like the defaults block.
+  const isDefaultsSection =
+    section.id === toolcraftRuntimeDefaultsSectionId || section.id === "generate";
   const renderedSectionTitle = isDefaultsSection
     ? undefined
     : getRenderedControlsSectionTitle(section);
