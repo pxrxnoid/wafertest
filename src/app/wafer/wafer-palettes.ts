@@ -1,4 +1,4 @@
-export type WaferPaletteId = "die" | "holo" | "magenta" | "ice" | "wafer";
+export type WaferPaletteId = "die" | "holo" | "magenta" | "ice" | "wafer" | "mono" | "electric" | "blueYellow";
 
 export const waferPaletteOptions: readonly { label: string; value: WaferPaletteId }[] = [
   { label: "Die shot", value: "die" },
@@ -6,6 +6,9 @@ export const waferPaletteOptions: readonly { label: string; value: WaferPaletteI
   { label: "Magenta", value: "magenta" },
   { label: "Ice", value: "ice" },
   { label: "Wafer", value: "wafer" },
+  { label: "Mono", value: "mono" },
+  { label: "Electric", value: "electric" },
+  { label: "Blue and yellow", value: "blueYellow" },
 ];
 
 // Cyclic ramps sampled by the iridescence phase. First and last stops connect.
@@ -15,7 +18,15 @@ const paletteStops: Record<WaferPaletteId, readonly string[]> = {
   ice: ["#D9A7FF", "#8FB4FF", "#C7E3FF", "#FF9BE6", "#6F8DFF", "#B6F0FF"],
   magenta: ["#FF2E88", "#FF5FB8", "#C03CFF", "#6A4BFF", "#FF86C8", "#FF4F6E"],
   wafer: ["#FF7BD5", "#9A8CFF", "#6AD7FF", "#FFD0F0", "#C070FF", "#7CF2E0"],
+  mono: ["#FFFFFF", "#BDBDBD", "#7A7A7A", "#E6E6E6", "#9A9A9A", "#5C5C5C"],
+  electric: ["#13C3FA", "#4A7DFF", "#C8C8CC", "#E8B521", "#4A7DFF", "#13C3FA"],
+  blueYellow: ["#0A1BFF", "#4FD6FF", "#EEEEEE", "#FFF88F", "#4FD6FF", "#5F5F63"],
 };
+
+/** Representative colors for the palette picker tile. */
+export function waferPaletteSwatch(palette: WaferPaletteId): readonly string[] {
+  return paletteStops[palette].slice(0, 4);
+}
 
 export const WAFER_COLOR_BUCKETS = 24;
 

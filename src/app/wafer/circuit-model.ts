@@ -8,13 +8,24 @@ import {
   type WaferSection,
   type WaferShape,
 } from "./wafer-model";
+import { drawBusStyle, drawSchematicStyle } from "./circuit-styles";
 
-export type CircuitPaletteId = "classic" | "neon" | "ice";
+export type CircuitPaletteId = "mono" | "blueYellow" | "electric" | "gold" | "cyan" | "cobalt";
+export type CircuitStyleId = "board" | "bus" | "schematic";
 
 export const circuitPaletteOptions: readonly { label: string; value: CircuitPaletteId }[] = [
-  { label: "Classic", value: "classic" },
-  { label: "Neon", value: "neon" },
-  { label: "Ice", value: "ice" },
+  { label: "Mono", value: "mono" },
+  { label: "Blue and yellow", value: "blueYellow" },
+  { label: "Electric", value: "electric" },
+  { label: "Gold", value: "gold" },
+  { label: "Cyan", value: "cyan" },
+  { label: "Cobalt", value: "cobalt" },
+];
+
+export const circuitStyleOptions: readonly { label: string; value: CircuitStyleId }[] = [
+  { label: "Board", value: "board" },
+  { label: "Bus", value: "bus" },
+  { label: "Schematic", value: "schematic" },
 ];
 
 type Role =
@@ -31,55 +42,114 @@ type Role =
   | "dot"
   | "outline";
 
-type CircuitPalette = Readonly<Record<Role, string> & { traces: readonly string[] }>;
+type CircuitPalette = Readonly<Record<Role, string> & { swatch: readonly string[]; traces: readonly string[] }>;
 
 const palettes: Record<CircuitPaletteId, CircuitPalette> = {
-  classic: {
-    body: "#1E35FF",
-    dot: "#F2F2F2",
-    grid: "#1A2A9C",
-    outline: "#E040FB",
-    pad: "#FF2D55",
-    padAlt: "#FF6B9A",
-    pour: "#4A2FA8",
-    pourAlt: "#13208F",
-    ring: "#F2F2F2",
-    silk: "#F2E94E",
-    traces: ["#3FE0FF", "#2F6BFF", "#F2E94E", "#C94BFF", "#7A5CFF", "#5CC8FF", "#2FE08A"],
-    via: "#2FB872",
-    viaDark: "#0F6B3C",
+  blueYellow: {
+    body: "#0A1BFF",
+    dot: "#EEEEEE",
+    grid: "#5F5F63",
+    outline: "#FFF88F",
+    pad: "#FFF88F",
+    padAlt: "#4FD6FF",
+    pour: "#0A1BFF",
+    pourAlt: "#5F5F63",
+    ring: "#EEEEEE",
+    silk: "#FFF88F",
+    swatch: ["#EEEEEE", "#4FD6FF", "#0A1BFF", "#FFF88F"],
+    traces: ["#4FD6FF", "#0A1BFF", "#FFF88F", "#EEEEEE", "#4FD6FF"],
+    via: "#4FD6FF",
+    viaDark: "#5F5F63",
   },
-  ice: {
-    body: "#2448FF",
-    dot: "#E6F4FF",
-    grid: "#14307A",
-    outline: "#7FD8FF",
-    pad: "#8FE8FF",
-    padAlt: "#C7F2FF",
-    pour: "#16307F",
-    pourAlt: "#0D1F5C",
-    ring: "#FFFFFF",
-    silk: "#B8E4FF",
-    traces: ["#3FE0FF", "#2F6BFF", "#9AD7FF", "#5C7BFF", "#E6F4FF", "#41B6FF"],
-    via: "#3D7BFF",
-    viaDark: "#1A3C9C",
+  cobalt: {
+    body: "#0A1BFF",
+    dot: "#4FD6FF",
+    grid: "#1B2A66",
+    outline: "#4A7DFF",
+    pad: "#4FD6FF",
+    padAlt: "#4A7DFF",
+    pour: "#4A7DFF",
+    pourAlt: "#0A1BFF",
+    ring: "#4FD6FF",
+    silk: "#4A7DFF",
+    swatch: ["#B8961E", "#E8B521", "#4A7DFF", "#4FD6FF"],
+    traces: ["#B8961E", "#E8B521", "#C9A43A", "#9C7F1A"],
+    via: "#4FD6FF",
+    viaDark: "#0A1BFF",
   },
-  neon: {
-    body: "#8A2BFF",
+  cyan: {
+    body: "#13C3FA",
+    dot: "#EEEEEE",
+    grid: "#0E4F66",
+    outline: "#4FD6FF",
+    pad: "#EEEEEE",
+    padAlt: "#4FD6FF",
+    pour: "#13C3FA",
+    pourAlt: "#0E4F66",
+    ring: "#EEEEEE",
+    silk: "#C8C8CC",
+    swatch: ["#EEEEEE", "#4FD6FF", "#13C3FA", "#C8C8CC"],
+    traces: ["#4FD6FF", "#13C3FA", "#EEEEEE", "#C8C8CC"],
+    via: "#13C3FA",
+    viaDark: "#0E4F66",
+  },
+  electric: {
+    body: "#4A7DFF",
+    dot: "#C8C8CC",
+    grid: "#1B2A66",
+    outline: "#13C3FA",
+    pad: "#E8B521",
+    padAlt: "#13C3FA",
+    pour: "#4A7DFF",
+    pourAlt: "#1B2A66",
+    ring: "#C8C8CC",
+    silk: "#E8B521",
+    swatch: ["#C8C8CC", "#13C3FA", "#4A7DFF", "#E8B521"],
+    traces: ["#13C3FA", "#4A7DFF", "#E8B521", "#C8C8CC"],
+    via: "#13C3FA",
+    viaDark: "#1B2A66",
+  },
+  gold: {
+    body: "#E8B521",
+    dot: "#FFF88F",
+    grid: "#3A3210",
+    outline: "#E8B521",
+    pad: "#FFF88F",
+    padAlt: "#E8B521",
+    pour: "#8C7A2A",
+    pourAlt: "#3A3210",
+    ring: "#FFF88F",
+    silk: "#E8B521",
+    swatch: ["#FFF88F", "#E8B521", "#B8961E", "#6B5A12"],
+    traces: ["#E8B521", "#B8961E", "#FFF88F", "#8C7A2A"],
+    via: "#E8B521",
+    viaDark: "#6B5A12",
+  },
+  mono: {
+    body: "#9A9A9A",
     dot: "#FFFFFF",
-    grid: "#3A1170",
-    outline: "#39FF88",
-    pad: "#FF2BD6",
-    padAlt: "#FF9F1C",
-    pour: "#3B0F6E",
-    pourAlt: "#22084A",
+    grid: "#3A3A3A",
+    outline: "#BDBDBD",
+    pad: "#FFFFFF",
+    padAlt: "#D0D0D0",
+    pour: "#4A4A4A",
+    pourAlt: "#2A2A2A",
     ring: "#FFFFFF",
-    silk: "#FFF23A",
-    traces: ["#00F0FF", "#FF2BD6", "#FFF23A", "#39FF88", "#A45CFF", "#FF9F1C"],
-    via: "#39FF88",
-    viaDark: "#127A3F",
+    silk: "#E6E6E6",
+    swatch: ["#FFFFFF", "#BDBDBD", "#7A7A7A", "#3A3A3A"],
+    traces: ["#FFFFFF", "#CFCFCF", "#9E9E9E", "#7A7A7A", "#B8B8B8"],
+    via: "#8A8A8A",
+    viaDark: "#4A4A4A",
   },
 };
+
+export function circuitPaletteSwatch(palette: CircuitPaletteId): readonly string[] {
+  return palettes[palette].swatch;
+}
+
+export function isCircuitStyleId(value: unknown): value is CircuitStyleId {
+  return value === "board" || value === "bus" || value === "schematic";
+}
 
 export function isCircuitPaletteId(value: unknown): value is CircuitPaletteId {
   return typeof value === "string" && value in palettes;
@@ -94,6 +164,7 @@ export type CircuitParams = Readonly<{
   palette: CircuitPaletteId;
   scale: number;
   seed: number;
+  style: CircuitStyleId;
   traces: number;
   width: number;
 }>;
@@ -223,12 +294,14 @@ function splitZones(
   unit: number,
   gap: number,
   out: { key: string; rect: Rect }[],
+  minUnits = 7,
+  targetUnits: readonly [number, number] = [14, 48],
 ): void {
   const random = createRandom(hashString(`c${seed}:${key}`));
-  const minSize = unit * 7;
+  const minSize = unit * minUnits;
   const canW = rect.w >= minSize * 2 + gap;
   const canH = rect.h >= minSize * 2 + gap;
-  const target = (14 + random() * 34) * unit;
+  const target = (targetUnits[0] + random() * (targetUnits[1] - targetUnits[0])) * unit;
   if (
     depth > 12 ||
     out.length > 400 ||
@@ -250,8 +323,8 @@ function splitZones(
   const b: Rect = alongW
     ? { ...rect, w: second, x: rect.x + first + gap }
     : { ...rect, h: second, y: rect.y + first + gap };
-  splitZones(a, depth + 1, `${key}a`, seed, unit, gap, out);
-  splitZones(b, depth + 1, `${key}b`, seed, unit, gap, out);
+  splitZones(a, depth + 1, `${key}a`, seed, unit, gap, out, minUnits, targetUnits);
+  splitZones(b, depth + 1, `${key}b`, seed, unit, gap, out, minUnits, targetUnits);
 }
 
 type ModuleKind =
@@ -618,6 +691,35 @@ export function buildCircuitModel(params: CircuitParams): WaferModel {
 
   const board: Rect = { h: height - gap * 2, w: width - gap * 2, x: gap, y: gap };
   if (board.w < u * 10 || board.h < u * 10) {
+    return { elementCount: elements, height, sections, width };
+  }
+
+  if (params.style !== "board") {
+    const back = new Ink();
+    const traces = new Ink();
+    const parts = new Ink();
+    const input = {
+      board,
+      copper: params.copper,
+      density,
+      gap,
+      inks: { back, parts, traces },
+      pal,
+      seed: params.seed,
+      splitZones: (rect: Rect, minUnits: number, targetUnits: readonly [number, number], zoneGap: number) => {
+        const out: { key: string; rect: Rect }[] = [];
+        splitZones(rect, 0, params.style, params.seed, u, Math.max(gap * 0.5, zoneGap), out, minUnits, targetUnits);
+        return out;
+      },
+      traces: params.traces,
+      u,
+    };
+    if (params.style === "bus") drawBusStyle(input);
+    else drawSchematicStyle(input);
+    for (const [id, ink] of [["copper", back], ["traces", traces], ["components", parts]] as const) {
+      elements += ink.count;
+      sections.push({ elementCount: ink.count, id, shapes: ink.shapes() });
+    }
     return { elementCount: elements, height, sections, width };
   }
 

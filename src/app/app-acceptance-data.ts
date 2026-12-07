@@ -102,6 +102,7 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
           "color.palette",
           "color.hueShift",
           "color.iridescence",
+          "circuit.style",
           "circuit.palette",
           "circuit.traces",
           "circuit.copper",
@@ -121,9 +122,9 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
         target: "scene.mode",
       },
     ],
-    groupingReason: "The explicitly requested application mode selector sits alone right after Setup.",
+    groupingReason: "The explicitly requested mode selector sits right after Setup, with the Randomize action the user asked to keep at the top.",
     id: "pattern",
-    targets: ["scene.mode"],
+    targets: ["scene.mode", "layout.randomize"],
     title: "Pattern",
   },
   {
@@ -131,9 +132,9 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     entityId: "layout",
     finiteSelectors: [],
     groupingReason:
-      "Seed, randomize, scale, density and gap shape the generated geometry in both modes and reset together.",
+      "Seed, scale, density and gap shape the generated geometry in both modes and reset together.",
     id: "layout",
-    targets: ["layout.seed", "layout.randomize", "layout.scale", "layout.density", "layout.gap"],
+    targets: ["layout.seed", "layout.scale", "layout.density", "layout.gap"],
     title: "Layout",
   },
   {
@@ -148,13 +149,18 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     ],
     groupingReason: "Palette, hue shift and iridescence together define the holographic coloring.",
     id: "holo-color",
-    targets: ["color.palette", "color.hueShift", "color.iridescence"],
+    targets: ["color.hueShift", "color.iridescence", "color.palette"],
     title: "Holo Color",
   },
   {
     entity: "Circuit Board",
     entityId: "circuit",
     finiteSelectors: [
+      {
+        reason: "Style switches the circuit generator preset without changing which peer controls apply.",
+        role: "parameter",
+        target: "circuit.style",
+      },
       {
         reason: "Palette swaps board colors without changing which peer controls apply.",
         role: "parameter",
@@ -163,7 +169,7 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     ],
     groupingReason: "Palette, trace amount, copper pours and grid together style the circuit board.",
     id: "circuit",
-    targets: ["circuit.palette", "circuit.traces", "circuit.copper", "circuit.grid"],
+    targets: ["circuit.style", "circuit.traces", "circuit.copper", "circuit.grid", "circuit.palette"],
     title: "Circuit Board",
   },
 ];

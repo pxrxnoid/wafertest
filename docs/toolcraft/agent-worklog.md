@@ -4,9 +4,20 @@
 
 Mode: product
 
-Active change: circuit-mode
+Active change: ui-palettes-circuit-styles
 
 ## Decision Trail
+
+### ui-palettes-circuit-styles
+
+- Entry type: focused
+- Change ID: ui-palettes-circuit-styles
+- Request: Sidebar on the left, no import/export settings, 2K/4K/SVG export buttons instead of Image Export settings, floating mode switch over the canvas, pure black canvas without dots, no Infinity canvas setting, palettes as colored-square switches, Randomize at the top, more circuit references, 2-3 circuit presets, mono and user-palette circuit palettes, background black but changeable.
+- Changed owner: src/app/wafer/circuit-styles.ts (new Bus and Schematic presets), src/app/wafer/circuit-model.ts (Style dispatch, six palettes: Mono, Blue and yellow, Electric, Gold, Cyan, Cobalt), src/app/wafer/swatches.ts + app-schema.ts (palettes as imagePicker swatch tiles, Randomize moved under Mode), wafer-palettes.ts (Mono, Electric, Blue and yellow), src/app/app-defaults.json (saved via Save State as Default: panel snapped left, Workspace Blanc).
+- User-visible result: Panel opens on the left; no dot grid; palettes are color tiles; Circuit has Board/Bus/Schematic styles.
+- Not done (runtime-owned, src/toolcraft is signed and edits were blocked): removing Import/Export Settings, Infinity canvas and the Image Export section, replacing Export PNG with 2K/4K/SVG buttons, floating the Mode switch over the canvas, making the workspace pure #000.
+- Verification: Typecheck, production build and manual in-app browser check of all three circuit styles and palette tiles.
+- Risks: Users with existing local workspace keep their old panel position until Reset.
 
 ### circuit-mode
 

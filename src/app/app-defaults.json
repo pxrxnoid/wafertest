@@ -1,1 +1,90 @@
-null
+{
+  "version": 2,
+  "appId": "wafer",
+  "state": {
+    "values": {
+      "export.includeBackground": true,
+      "appearance.background": "#000000",
+      "canvas.workspaceBackground": "blanc",
+      "canvas.aspectRatio": {
+        "height": 9,
+        "mode": "preset",
+        "value": "16:9",
+        "width": 16
+      },
+      "canvas.size.width": 1920,
+      "canvas.size.height": 1080,
+      "scene.mode": "wafer",
+      "layout.seed": 7,
+      "layout.scale": 100,
+      "layout.density": 96,
+      "layout.gap": 24,
+      "color.hueShift": 0,
+      "color.iridescence": 55,
+      "color.palette": "die",
+      "circuit.style": "board",
+      "circuit.traces": 60,
+      "circuit.copper": 40,
+      "circuit.grid": false,
+      "circuit.palette": "blueYellow",
+      "export.image.format": "png",
+      "export.image.resolution": "4k"
+    },
+    "canvas": {
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "height": 1080,
+        "unit": "px",
+        "width": 1920
+      },
+      "zoom": 60,
+      "mode": "finite"
+    },
+    "panels": {
+      "controls": {
+        "collapsedSections": {},
+        "offset": {
+          "x": -1120,
+          "y": 0
+        },
+        "scrollTop": 0,
+        "snapEdge": "left"
+      },
+      "layers": {
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "timeline": {
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "toolbar": {
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    },
+    "timeline": {
+      "currentTimeSeconds": 0,
+      "durationSeconds": 8,
+      "expanded": false,
+      "isLooping": true,
+      "isPlaying": true,
+      "selectedKeyframeId": null,
+      "keyframeGroups": []
+    },
+    "layers": [],
+    "selectedLayerId": null,
+    "mediaAssets": []
+  },
+  "resources": [],
+  "theme": "dark"
+}

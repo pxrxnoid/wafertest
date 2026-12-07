@@ -1,4 +1,4 @@
-import { buildCircuitModel, isCircuitPaletteId } from "./circuit-model";
+import { buildCircuitModel, isCircuitPaletteId, isCircuitStyleId } from "./circuit-model";
 import { buildWaferModel, readWaferParams, type WaferModel } from "./wafer-model";
 
 export type PatternMode = "wafer" | "circuit";
@@ -12,6 +12,7 @@ export const patternValueTargets = [
   "color.palette",
   "color.hueShift",
   "color.iridescence",
+  "circuit.style",
   "circuit.palette",
   "circuit.traces",
   "circuit.copper",
@@ -20,8 +21,9 @@ export const patternValueTargets = [
 
 export const circuitDefaults = {
   copper: 40,
-  grid: true,
-  palette: "classic" as const,
+  grid: false,
+  palette: "blueYellow" as const,
+  style: "board" as const,
   traces: 60,
 };
 
@@ -42,6 +44,7 @@ export function buildPatternModel(
   if (read("scene.mode") !== "circuit") return buildWaferModel(wafer);
   const palette = read("circuit.palette");
   const grid = read("circuit.grid");
+  const style = read("circuit.style");
   const params = {
     copper: readNumber(read, "circuit.copper", circuitDefaults.copper),
     density: wafer.density,
@@ -51,6 +54,7 @@ export function buildPatternModel(
     palette: isCircuitPaletteId(palette) ? palette : circuitDefaults.palette,
     scale: wafer.scale,
     seed: wafer.seed,
+    style: isCircuitStyleId(style) ? style : circuitDefaults.style,
     traces: readNumber(read, "circuit.traces", circuitDefaults.traces),
     width: size.width,
   };

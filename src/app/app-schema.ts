@@ -6,10 +6,11 @@ import {
 
 import appDefaults from "./app-defaults.json" with { type: "json" };
 import { appIdentity } from "./app-identity";
-import { circuitPaletteOptions } from "./wafer/circuit-model";
+import { circuitPaletteOptions, circuitPaletteSwatch, circuitStyleOptions } from "./wafer/circuit-model";
+import { paletteSwatchSrc } from "./wafer/swatches";
 import { circuitDefaults } from "./wafer/pattern-model";
 import { waferDefaults } from "./wafer/wafer-model";
-import { waferPaletteOptions } from "./wafer/wafer-palettes";
+import { waferPaletteOptions, waferPaletteSwatch } from "./wafer/wafer-palettes";
 
 const always = { mode: "always" } as const;
 const waferOnly = {
@@ -78,6 +79,16 @@ export const appSchema = defineToolcraft({
                 target: "scene.mode",
                 type: "segmented",
               },
+              randomize: {
+                ...liveOutput,
+                actions: [{ icon: "shuffle", label: "Randomize", value: "randomize" }],
+                applicability: always,
+                description: "Picks a new random seed for the current mode.",
+                label: false,
+                orderRole: "action",
+                target: "layout.randomize",
+                type: "actions",
+              },
             },
             id: "pattern",
             title: "Pattern",
@@ -98,16 +109,6 @@ export const appSchema = defineToolcraft({
                 step: 1,
                 target: "layout.seed",
                 type: "slider",
-              },
-              randomize: {
-                ...liveOutput,
-                actions: [{ icon: "shuffle", label: "Randomize", value: "randomize" }],
-                applicability: always,
-                description: "Picks a new random seed for the current mode.",
-                label: "Generate",
-                orderRole: "action",
-                target: "layout.randomize",
-                type: "actions",
               },
               scale: {
                 applicability: always,
@@ -164,16 +165,6 @@ export const appSchema = defineToolcraft({
           },
           {
             controls: {
-              palette: {
-                ...liveOutput,
-                applicability: waferOnly,
-                defaultValue: waferDefaults.palette,
-                label: "Palette",
-                options: waferPaletteOptions.map((option) => ({ ...option })),
-                orderRole: "mode",
-                target: "color.palette",
-                type: "select",
-              },
               hueShift: {
                 ...liveOutput,
                 applicability: waferOnly,
@@ -205,21 +196,38 @@ export const appSchema = defineToolcraft({
                 type: "slider",
                 unit: "%",
               },
+              palette: {
+                ...liveOutput,
+                applicability: waferOnly,
+                defaultValue: waferDefaults.palette,
+                items: waferPaletteOptions.map((option) => ({
+                  alt: option.label,
+                  src: paletteSwatchSrc(waferPaletteSwatch(option.value)),
+                  value: option.value,
+                })),
+                label: "Palette",
+                orderRole: "mode",
+                target: "color.palette",
+                type: "imagePicker",
+              },
             },
             id: "holo-color",
             title: "Holo Color",
           },
           {
             controls: {
-              circuitPalette: {
+              circuitStyle: {
                 ...liveOutput,
                 applicability: circuitOnly,
-                defaultValue: circuitDefaults.palette,
-                label: "Palette",
-                options: circuitPaletteOptions.map((option) => ({ ...option })),
+                defaultValue: circuitDefaults.style,
+                description:
+                  "Board mixes chips, pads and vias; Bus draws dense parallel trace bundles from chips; Schematic draws a wiring diagram.",
+                keyframeable: false,
+                label: "Style",
+                options: circuitStyleOptions.map((option) => ({ ...option })),
                 orderRole: "mode",
-                target: "circuit.palette",
-                type: "select",
+                target: "circuit.style",
+                type: "segmented",
               },
               traces: {
                 ...liveOutput,
@@ -260,6 +268,20 @@ export const appSchema = defineToolcraft({
                 orderRole: "mode",
                 target: "circuit.grid",
                 type: "switch",
+              },
+              circuitPalette: {
+                ...liveOutput,
+                applicability: circuitOnly,
+                defaultValue: circuitDefaults.palette,
+                items: circuitPaletteOptions.map((option) => ({
+                  alt: option.label,
+                  src: paletteSwatchSrc(circuitPaletteSwatch(option.value)),
+                  value: option.value,
+                })),
+                label: "Palette",
+                orderRole: "mode",
+                target: "circuit.palette",
+                type: "imagePicker",
               },
             },
             id: "circuit",
