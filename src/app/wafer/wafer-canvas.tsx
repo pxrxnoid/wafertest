@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { useToolcraftSelector } from "@/toolcraft/runtime/react";
+import { useToolcraftDispatch, useToolcraftSelector } from "@/toolcraft/runtime/react";
 
 import { buildPatternModel, patternValueTargets } from "./pattern-model";
 import styles from "./wafer-canvas.module.css";
@@ -14,6 +14,23 @@ export function WaferCanvas(): React.JSX.Element {
       ...patternValueTargets.map((target) => state.values[target] ?? null),
     ]),
   );
+  // Matrix mode reads as ink on paper: switching into it sets a white canvas, leaving it restores black.
+  const dispatch = useToolcraftDispatch();
+  const mode = useToolcraftSelector((state) => state.values["scene.mode"]);
+  const previousMode = React.useRef(mode);
+  React.useEffect(() => {
+    const previous = previousMode.current;
+    previousMode.current = mode;
+    if (previous === mode) return;
+    if (mode !== "matrix" && previous !== "matrix") return;
+    dispatch({
+      history: "merge",
+      label: "Canvas color",
+      target: "appearance.background",
+      type: "controls.setValue",
+      value: mode === "matrix" ? "#FFFFFF" : "#000000",
+    });
+  }, [dispatch, mode]);
   const model = React.useMemo(() => {
     const [width, height, ...values] = JSON.parse(inputKey) as [number, number, ...unknown[]];
     const byTarget = new Map<string, unknown>(

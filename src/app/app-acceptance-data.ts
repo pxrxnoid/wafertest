@@ -107,6 +107,11 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
           "circuit.traces",
           "circuit.copper",
           "circuit.grid",
+          "matrix.direction",
+          "matrix.steps",
+          "matrix.opacity",
+          "matrix.lines",
+          "matrix.palette",
         ],
         productMode: {
           request: {
@@ -180,5 +185,25 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     id: "circuit",
     targets: ["circuit.style", "circuit.traces", "circuit.copper", "circuit.grid", "circuit.palette"],
     title: "Circuit Board",
+  },
+  {
+    entity: "Matrix",
+    entityId: "matrix",
+    finiteSelectors: [
+      {
+        reason: "Stripe direction changes the generated stripes without changing which peer controls apply.",
+        role: "parameter",
+        target: "matrix.direction",
+      },
+      {
+        reason: "Palette swaps the stripe color ramp without changing which peer controls apply.",
+        role: "parameter",
+        target: "matrix.palette",
+      },
+    ],
+    groupingReason: "Stripe direction, steps, opacity, lines and palette together define the matrix stripe look.",
+    id: "matrix",
+    targets: ["matrix.direction", "matrix.steps", "matrix.opacity", "matrix.lines", "matrix.palette"],
+    title: "Matrix",
   },
 ];

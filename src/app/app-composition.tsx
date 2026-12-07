@@ -2,6 +2,7 @@ import { composeToolcraftApp, type ToolcraftPanelActionContext } from "@/toolcra
 
 import { appSchema } from "./app-schema";
 import { circuitPaletteOptions, circuitStyleOptions } from "./wafer/circuit-model";
+import { matrixDirectionOptions, matrixPaletteOptions } from "./wafer/matrix-model";
 import { WaferCanvas } from "./wafer/wafer-canvas";
 import { waferRasterRenderer, waferSceneRect, waferSvgRenderer } from "./wafer/wafer-output";
 import { waferPaletteOptions } from "./wafer/wafer-palettes";
@@ -25,6 +26,11 @@ function randomValues(): Record<string, unknown> {
     "color.iridescence": between(20, 100),
     "color.palette": pick(waferPaletteOptions),
     "layout.density": between(70, 100),
+    "matrix.direction": pick(matrixDirectionOptions),
+    "matrix.lines": between(20, 100),
+    "matrix.opacity": between(40, 90),
+    "matrix.palette": pick(matrixPaletteOptions),
+    "matrix.steps": between(3, 8),
     "layout.gap": between(0, 64),
     "layout.scale": between(30, 400),
     "layout.seed": between(1, 999),

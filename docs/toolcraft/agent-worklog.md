@@ -4,9 +4,18 @@
 
 Mode: product
 
-Active change: shape-randomize-all
+Active change: matrix-mode
 
 ## Decision Trail
+
+### matrix-mode
+
+- Entry type: focused
+- Change ID: matrix-mode
+- Request: New Matrix mode replicating overlapping translucent stripe stacks (blue references, like overlapping Figma layout guides; plaid image as a secondary idea) on a white canvas; settings chosen by the agent.
+- Changed owner: src/app/wafer/matrix-model.ts (golden zones → main + offset companion stacks of semi-transparent layers stepping inward on open sides, translucent bands and thin guide lines), pattern-model.ts (mode dispatch, matrix targets), app-schema.ts (Matrix option in the floating switch; Matrix section: Stripes Rows/Columns/Cross, Steps, Layer opacity, Lines, Palette tiles Blue/Cyan/Electric/Mono/Gold/Plaid), wafer-canvas.tsx (switching into Matrix sets Background color white, leaving sets black), app-composition.tsx (Randomize covers matrix settings), app-defaults.json (matrix defaults).
+- Verification: Typecheck, build, browser check of Matrix mode and white canvas.
+- Risks: Each layer is its own shape so overlaps darken; very small Scale with many Steps increases shape count.
 
 ### shape-randomize-all
 

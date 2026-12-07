@@ -1,7 +1,8 @@
 import { buildCircuitModel, isCircuitPaletteId, isCircuitStyleId } from "./circuit-model";
+import { buildMatrixModel, isMatrixDirectionId, isMatrixPaletteId } from "./matrix-model";
 import { buildWaferModel, readWaferParams, type WaferModel } from "./wafer-model";
 
-export type PatternMode = "wafer" | "circuit";
+export type PatternMode = "wafer" | "circuit" | "matrix";
 
 export const patternValueTargets = [
   "scene.mode",
@@ -17,7 +18,20 @@ export const patternValueTargets = [
   "circuit.traces",
   "circuit.copper",
   "circuit.grid",
+  "matrix.palette",
+  "matrix.direction",
+  "matrix.steps",
+  "matrix.opacity",
+  "matrix.lines",
 ] as const;
+
+export const matrixDefaults = {
+  direction: "horizontal" as const,
+  lines: 70,
+  opacity: 70,
+  palette: "blue" as const,
+  steps: 5,
+};
 
 export const circuitDefaults = {
   copper: 40,
@@ -41,7 +55,25 @@ export function buildPatternModel(
   size: Readonly<{ height: number; width: number }>,
 ): WaferModel {
   const wafer = readWaferParams(read, size);
-  if (read("scene.mode") !== "circuit") return buildWaferModel(wafer);
+  const mode = read("scene.mode");
+  if (mode === "matrix") {
+    const palette = read("matrix.palette");
+    const direction = read("matrix.direction");
+    return buildMatrixModel({
+      density: wafer.density,
+      direction: isMatrixDirectionId(direction) ? direction : matrixDefaults.direction,
+      gap: wafer.gap,
+      height: size.height,
+      lines: readNumber(read, "matrix.lines", matrixDefaults.lines),
+      opacity: readNumber(read, "matrix.opacity", matrixDefaults.opacity),
+      palette: isMatrixPaletteId(palette) ? palette : matrixDefaults.palette,
+      scale: wafer.scale,
+      seed: wafer.seed,
+      steps: Math.round(readNumber(read, "matrix.steps", matrixDefaults.steps)),
+      width: size.width,
+    });
+  }
+  if (mode !== "circuit") return buildWaferModel(wafer);
   const palette = read("circuit.palette");
   const grid = read("circuit.grid");
   const style = read("circuit.style");

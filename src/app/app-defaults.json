@@ -28,7 +28,12 @@
       "circuit.grid": false,
       "circuit.palette": "blueYellow",
       "export.image.format": "png",
-      "export.image.resolution": "4k"
+      "export.image.resolution": "4k",
+      "matrix.direction": "horizontal",
+      "matrix.steps": 5,
+      "matrix.opacity": 70,
+      "matrix.lines": 70,
+      "matrix.palette": "blue"
     },
     "canvas": {
       "offset": {

@@ -8,13 +8,18 @@ import appDefaults from "./app-defaults.json" with { type: "json" };
 import { appIdentity } from "./app-identity";
 import { circuitPaletteOptions, circuitPaletteSwatch, circuitStyleOptions } from "./wafer/circuit-model";
 import { paletteSwatchSrc } from "./wafer/swatches";
-import { circuitDefaults } from "./wafer/pattern-model";
+import { matrixDirectionOptions, matrixPaletteOptions, matrixPaletteSwatch } from "./wafer/matrix-model";
+import { circuitDefaults, matrixDefaults } from "./wafer/pattern-model";
 import { waferDefaults } from "./wafer/wafer-model";
 import { waferPaletteOptions, waferPaletteSwatch } from "./wafer/wafer-palettes";
 
 const always = { mode: "always" } as const;
 const waferOnly = {
   all: [{ equals: "wafer", target: "scene.mode" }],
+  mode: "conditional",
+} as const;
+const matrixOnly = {
+  all: [{ equals: "matrix", target: "scene.mode" }],
   mode: "conditional",
 } as const;
 const circuitOnly = {
@@ -74,6 +79,7 @@ export const appSchema = defineToolcraft({
                 options: [
                   { label: "Wafer", value: "wafer" },
                   { label: "Circuit", value: "circuit" },
+                  { label: "Matrix", value: "matrix" },
                 ],
                 orderRole: "mode",
                 target: "scene.mode",
@@ -292,6 +298,82 @@ export const appSchema = defineToolcraft({
             },
             id: "circuit",
             title: "Circuit Board",
+          },
+          {
+            controls: {
+              matrixDirection: {
+                ...liveOutput,
+                applicability: matrixOnly,
+                defaultValue: matrixDefaults.direction,
+                description: "Rows stack horizontal stripes, Columns vertical ones, Cross mixes both into a plaid.",
+                keyframeable: false,
+                label: "Stripes",
+                options: matrixDirectionOptions.map((option) => ({ ...option })),
+                orderRole: "mode",
+                target: "matrix.direction",
+                type: "segmented",
+              },
+              matrixSteps: {
+                ...liveOutput,
+                applicability: matrixOnly,
+                defaultValue: matrixDefaults.steps,
+                description: "How many overlapping layers build each gradient edge.",
+                label: "Steps",
+                max: 10,
+                min: 1,
+                orderRole: "strength",
+                sliderValueKind: "discrete",
+                step: 1,
+                target: "matrix.steps",
+                type: "slider",
+              },
+              matrixOpacity: {
+                ...liveOutput,
+                applicability: matrixOnly,
+                defaultValue: matrixDefaults.opacity,
+                description: "Opacity of every stripe layer; lower values make overlaps more visible.",
+                label: "Layer opacity",
+                max: 100,
+                min: 5,
+                orderRole: "strength",
+                sliderValueKind: "continuous",
+                step: 1,
+                target: "matrix.opacity",
+                type: "slider",
+                unit: "%",
+              },
+              matrixLines: {
+                ...liveOutput,
+                applicability: matrixOnly,
+                defaultValue: matrixDefaults.lines,
+                description: "Strength of the thin guide lines between stripes.",
+                label: "Lines",
+                max: 100,
+                min: 0,
+                orderRole: "strength",
+                sliderValueKind: "continuous",
+                step: 1,
+                target: "matrix.lines",
+                type: "slider",
+                unit: "%",
+              },
+              matrixPalette: {
+                ...liveOutput,
+                applicability: matrixOnly,
+                defaultValue: matrixDefaults.palette,
+                items: matrixPaletteOptions.map((option) => ({
+                  alt: option.label,
+                  src: paletteSwatchSrc(matrixPaletteSwatch(option.value)),
+                  value: option.value,
+                })),
+                label: "Palette",
+                orderRole: "mode",
+                target: "matrix.palette",
+                type: "imagePicker",
+              },
+            },
+            id: "matrix",
+            title: "Matrix",
           },
         ],
         title: "Wafer",
