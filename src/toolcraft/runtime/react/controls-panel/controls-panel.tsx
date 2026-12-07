@@ -145,6 +145,19 @@ function getPanelDependencies({
   ];
 }
 
+// Local wafer patch: settings transfer, Infinity, workspace style, the Background switch and
+// the Image Export section stay in the schema (defaults still apply) but are not shown.
+// Sections with id "canvas-top" render as a floating bar over the canvas instead.
+const localHiddenSectionIds = new Set(["runtime.defaults", "runtime.image-export", "canvas-top"]);
+const localHiddenControlTargets = new Set<string | undefined>([
+  "canvas.infinity",
+  "canvas.workspaceBackground",
+  "export.includeBackground",
+]);
+function localSectionRank(id: string): number {
+  return id === "generate" ? -1 : 0;
+}
+
 function selectControlsPanel(
   state: ToolcraftState,
   controlsPanel: ResolvedToolcraftControlsPanelSchema | undefined,
@@ -152,9 +165,11 @@ function selectControlsPanel(
 ): ControlsPanelSelection {
   const visibleSections =
     controlsPanel?.sections
+      .filter((section) => !localHiddenSectionIds.has(section.id))
       .map(
         (section): VisibleSection => ({
           entries: Object.entries(section.controls).filter(([, control]) =>
+            !localHiddenControlTargets.has(control.target) &&
             isToolcraftControlVisible(state, control),
           ),
           section,
@@ -165,7 +180,8 @@ function selectControlsPanel(
           (section.id === "runtime.setup" ||
             entries.some(([, control]) => isControlsPanelRenderableControl(control))) &&
           isToolcraftSectionVisible(state, section),
-      ) ?? [];
+      )
+      .sort((a, b) => localSectionRank(a.section.id) - localSectionRank(b.section.id)) ?? [];
   const visibleControlsPanelSections = visibleSections.map(
     ({ entries, section }) => ({
       ...section,

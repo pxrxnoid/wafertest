@@ -18,7 +18,7 @@ export const panelHostConfig = {
     panelId: "controls",
     snapEdges: ["left", "right"],
     stageClassName: "min-h-[560px]",
-    wrapperClassName: "absolute top-2.5 right-2.5 z-30",
+    wrapperClassName: "absolute top-2.5 left-2.5 z-30",
   },
   layers: {
     dragMode: "handle",

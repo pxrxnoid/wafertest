@@ -79,6 +79,12 @@ export const appSchema = defineToolcraft({
                 target: "scene.mode",
                 type: "segmented",
               },
+            },
+            id: "canvas-top",
+            title: "Mode",
+          },
+          {
+            controls: {
               randomize: {
                 ...liveOutput,
                 actions: [{ icon: "shuffle", label: "Randomize", value: "randomize" }],
@@ -90,8 +96,8 @@ export const appSchema = defineToolcraft({
                 type: "actions",
               },
             },
-            id: "pattern",
-            title: "Pattern",
+            id: "generate",
+            title: "Generate",
           },
           {
             controls: {
@@ -263,8 +269,8 @@ export const appSchema = defineToolcraft({
                 ...liveOutput,
                 applicability: circuitOnly,
                 defaultValue: circuitDefaults.grid,
-                description: "Shows the dot and cross grid behind the board.",
-                label: "Grid",
+                description: "Shows the dot and cross grid and the dashed board outline. Off leaves a pure black background.",
+                label: "Grid & outline",
                 orderRole: "mode",
                 target: "circuit.grid",
                 type: "switch",

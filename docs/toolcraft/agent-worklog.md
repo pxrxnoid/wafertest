@@ -4,9 +4,18 @@
 
 Mode: product
 
-Active change: ui-palettes-circuit-styles
+Active change: framework-ui-patch
 
 ## Decision Trail
+
+### framework-ui-patch
+
+- Entry type: focused
+- Change ID: framework-ui-patch
+- Request: User approved editing the framework copy ("Yes, edit framework") to finish the UI requests; also asked for one switch that removes the circuit dot/cross grid and dashed outline.
+- Changed owner (local patches to signed src/toolcraft, integrity check will flag them): react/canvas/canvas-workspace-background.tsx (pure black workspace), react/panel-host/panel-host-config.ts (controls panel starts left), react/controls-panel/controls-panel.tsx (hides runtime.defaults, runtime.image-export, Infinity, Workspace, Background switch; "generate" section first; "canvas-top" section not in panel), react/controls-panel/renderers/controls-panel-action-renderer.tsx + actions/controls-panel-actions.ts (2K / 4K / SVG footer row via per-action value overrides), react/app-shell/canvas-top-bar.tsx + toolcraft-app.tsx (floating segmented Mode switch above the canvas). Product: app-schema.ts (Mode in "canvas-top", Randomize in "generate", Grid & outline switch), circuit-model.ts (outline gated by the switch).
+- Verification: Typecheck, production build, manual browser check of floating Mode switch, footer buttons and 2K export.
+- Risks: Regenerating the app from the Toolcraft template drops these runtime patches; npm run test integrity check fails on the patched files.
 
 ### ui-palettes-circuit-styles
 

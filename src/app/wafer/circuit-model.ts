@@ -802,7 +802,8 @@ export function buildCircuitModel(params: CircuitParams): WaferModel {
   elements += parts.count;
   sections.push({ elementCount: parts.count, id: "components", shapes: parts.shapes() });
 
-  // 5. Board outline (dashed), mounting holes and corner pads.
+  // 5. Board outline (dashed), mounting holes and corner pads — part of the Grid & outline switch.
+  if (!params.grid) return { elementCount: elements, height, sections, width };
   const edge = new Ink();
   const dash = u * 1.2;
   let dashD = "";

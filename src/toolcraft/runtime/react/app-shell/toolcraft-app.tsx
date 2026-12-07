@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { CanvasTopBar } from "./canvas-top-bar";
 
 import type { ResolvedToolcraftAppSchema } from "../../schema/resolved-app-schema";
 import type { AnyToolcraftRendererPipelineRegistration } from "../../rendering";
@@ -123,6 +124,7 @@ function ToolcraftAppContent({
       {controlsPanel}
       {modulePanels.filter(({ binding }) => binding.slot === "after-controls")
         .map(panel => <React.Fragment key={panel.moduleId}>{panel.binding.render()}</React.Fragment>)}
+      <CanvasTopBar />
       {surfaces.panels.toolbar.enabled ? (
         <ToolbarPanel panelPlacement="floating" />
       ) : null}

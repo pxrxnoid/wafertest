@@ -29,7 +29,7 @@ import { useToolcraftDependencySelector } from "../../app-shell/toolcraft-select
 
 export type ActionControlRunAction = (
   action: ToolcraftActionSchema,
-  options?: { trackFooterPending?: boolean },
+  options?: { trackFooterPending?: boolean; valueOverrides?: Readonly<Record<string, unknown>> },
 ) => void;
 
 export type ActionControlRenderArgs = {
@@ -132,6 +132,43 @@ function RuntimePanelActions({
     actionLabelsEqual,
     dependencies,
   );
+
+  // Local wafer patch: one row of 2K / 4K / SVG export buttons replaces the Image Export section.
+  const imageAction = actions.find((action) => action.role === "export-image");
+  const svgAction = actions.find((action) => action.role === "export-svg");
+  if (imageAction && svgAction) {
+    const quick = [
+      { label: "2K", value: "quick-export:2k" },
+      { label: "4K", value: "quick-export:4k" },
+      { label: "SVG", value: "quick-export:svg" },
+    ];
+    return (
+      <PanelActions
+        className="grid-cols-3"
+        columns={1}
+        actions={quick.map((item) => ({
+          icon: "upload-simple" as const,
+          name: item.label,
+          value: item.value,
+          variant: "default" as const,
+        }))}
+        onAction={(actionValue) => {
+          if (actionValue === "quick-export:svg") {
+            runAction(svgAction, { trackFooterPending: true });
+            return;
+          }
+          const resolution = actionValue === "quick-export:2k" ? "2k" : "4k";
+          runAction(imageAction, {
+            trackFooterPending: true,
+            valueOverrides: {
+              "export.image.format": "png",
+              "export.image.resolution": resolution,
+            },
+          });
+        }}
+      />
+    );
+  }
 
   return (
     <PanelActions

@@ -199,7 +199,7 @@ export function useControlsPanelActions({
 
   function runAction(
     action: ToolcraftActionSchema,
-    options: { trackFooterPending?: boolean } = {},
+    options: { trackFooterPending?: boolean; valueOverrides?: Readonly<Record<string, unknown>> } = {},
   ): void {
     const actionId = nextActionIdRef.current;
     nextActionIdRef.current += 1;
@@ -223,7 +223,10 @@ export function useControlsPanelActions({
     const footerActionProgressTracker = options.trackFooterPending && !runtimeOwnsExport
       ? createFooterActionProgressTracker(reportFeedback)
       : null;
-    const actionState = getState();
+    const baseState = getState();
+    const actionState = options.valueOverrides
+      ? { ...baseState, values: { ...baseState.values, ...options.valueOverrides } }
+      : baseState;
     let result: PromiseLike<unknown> | void;
     try {
       const reportProgress =

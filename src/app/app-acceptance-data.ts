@@ -94,8 +94,8 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     title: "Background",
   },
   {
-    entity: "Pattern",
-    entityId: "pattern",
+    entity: "Mode",
+    entityId: "canvas-top",
     finiteSelectors: [
       {
         affectedTargets: [
@@ -122,10 +122,19 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
         target: "scene.mode",
       },
     ],
-    groupingReason: "The explicitly requested mode selector sits right after Setup, with the Randomize action the user asked to keep at the top.",
-    id: "pattern",
-    targets: ["scene.mode", "layout.randomize"],
-    title: "Pattern",
+    groupingReason: "The explicitly requested mode switch floats on top of the canvas.",
+    id: "canvas-top",
+    targets: ["scene.mode"],
+    title: "Mode",
+  },
+  {
+    entity: "Generate",
+    entityId: "generate",
+    finiteSelectors: [],
+    groupingReason: "Randomize sits alone at the very top of the panel, as requested.",
+    id: "generate",
+    targets: ["layout.randomize"],
+    title: "Generate",
   },
   {
     entity: "Layout",
