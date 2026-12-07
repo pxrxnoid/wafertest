@@ -18,6 +18,10 @@ const waferOnly = {
   all: [{ equals: "wafer", target: "scene.mode" }],
   mode: "conditional",
 } as const;
+const notMatrix = {
+  all: [{ notEquals: "matrix", target: "scene.mode" }],
+  mode: "conditional",
+} as const;
 const matrixOnly = {
   all: [{ equals: "matrix", target: "scene.mode" }],
   mode: "conditional",
@@ -109,7 +113,7 @@ export const appSchema = defineToolcraft({
             controls: {
               seed: {
                 ...liveOutput,
-                applicability: always,
+                applicability: notMatrix,
                 defaultValue: waferDefaults.seed,
                 description:
                   "Picks a different deterministic arrangement of sections and components.",
@@ -123,7 +127,7 @@ export const appSchema = defineToolcraft({
                 type: "slider",
               },
               scale: {
-                applicability: always,
+                applicability: notMatrix,
                 defaultValue: waferDefaults.scale,
                 description:
                   "Low values pack many small sections and fine cells; high values zoom in to fewer, larger blocks that still re-layout to the canvas.",
@@ -141,7 +145,7 @@ export const appSchema = defineToolcraft({
               },
               density: {
                 ...liveOutput,
-                applicability: always,
+                applicability: notMatrix,
                 defaultValue: waferDefaults.density,
                 description:
                   "Share of cells that stay visible inside every section; 100% shows every cell.",
@@ -157,7 +161,7 @@ export const appSchema = defineToolcraft({
               },
               gap: {
                 ...liveOutput,
-                applicability: always,
+                applicability: notMatrix,
                 defaultValue: waferDefaults.gap,
                 description:
                   "Space between sections, also used as the exact border on every edge of the canvas.",
@@ -326,6 +330,64 @@ export const appSchema = defineToolcraft({
                 step: 1,
                 target: "matrix.steps",
                 type: "slider",
+              },
+              matrixStepSize: {
+                ...liveOutput,
+                applicability: matrixOnly,
+                defaultValue: matrixDefaults.stepSize,
+                description: "Width of one gradient step; every edge, band and line snaps to this grid.",
+                label: "Step size",
+                max: 160,
+                min: 8,
+                orderRole: "spatial",
+                sliderValueKind: "continuous",
+                step: 1,
+                target: "matrix.stepSize",
+                type: "slider",
+                unit: "px",
+              },
+              matrixSpacing: {
+                ...liveOutput,
+                applicability: matrixOnly,
+                defaultValue: matrixDefaults.spacing,
+                description: "Distance between guide lines, in steps.",
+                label: "Stripe spacing",
+                max: 10,
+                min: 1,
+                orderRole: "spatial",
+                sliderValueKind: "discrete",
+                step: 1,
+                target: "matrix.spacing",
+                type: "slider",
+              },
+              matrixOffset: {
+                ...liveOutput,
+                applicability: matrixOnly,
+                defaultValue: matrixDefaults.offset,
+                description: "How far the second stack is shifted from the first, in steps.",
+                label: "Offset",
+                max: 20,
+                min: 0,
+                orderRole: "spatial",
+                sliderValueKind: "discrete",
+                step: 1,
+                target: "matrix.offset",
+                type: "slider",
+              },
+              matrixSize: {
+                ...liveOutput,
+                applicability: matrixOnly,
+                defaultValue: matrixDefaults.size,
+                description: "Share of the canvas the gradient covers.",
+                label: "Size",
+                max: 100,
+                min: 30,
+                orderRole: "spatial",
+                sliderValueKind: "continuous",
+                step: 1,
+                target: "matrix.size",
+                type: "slider",
+                unit: "%",
               },
               matrixOpacity: {
                 ...liveOutput,

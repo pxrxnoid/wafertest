@@ -31,9 +31,13 @@
       "export.image.resolution": "4k",
       "matrix.direction": "horizontal",
       "matrix.steps": 5,
-      "matrix.opacity": 70,
+      "matrix.opacity": 85,
       "matrix.lines": 70,
-      "matrix.palette": "blue"
+      "matrix.palette": "blue",
+      "matrix.stepSize": 80,
+      "matrix.spacing": 2,
+      "matrix.offset": 3,
+      "matrix.size": 84
     },
     "canvas": {
       "offset": {

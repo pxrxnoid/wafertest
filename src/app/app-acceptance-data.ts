@@ -112,6 +112,14 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
           "matrix.opacity",
           "matrix.lines",
           "matrix.palette",
+          "matrix.stepSize",
+          "matrix.spacing",
+          "matrix.offset",
+          "matrix.size",
+          "layout.seed",
+          "layout.scale",
+          "layout.density",
+          "layout.gap",
         ],
         productMode: {
           request: {
@@ -120,7 +128,7 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
             quote: "i want a different mode, add some switch on top",
             source: "user-message",
           },
-          sharedTargets: ["layout.seed", "layout.randomize", "layout.scale", "layout.density", "layout.gap"],
+          sharedTargets: ["layout.randomize"],
         },
         reason: "Mode switches between the Wafer and Circuit generators and their color/style sections.",
         role: "branch",
@@ -203,7 +211,7 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     ],
     groupingReason: "Stripe direction, steps, opacity, lines and palette together define the matrix stripe look.",
     id: "matrix",
-    targets: ["matrix.direction", "matrix.steps", "matrix.opacity", "matrix.lines", "matrix.palette"],
+    targets: ["matrix.direction", "matrix.steps", "matrix.stepSize", "matrix.spacing", "matrix.offset", "matrix.size", "matrix.opacity", "matrix.lines", "matrix.palette"],
     title: "Matrix",
   },
 ];

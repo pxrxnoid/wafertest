@@ -23,13 +23,21 @@ export const patternValueTargets = [
   "matrix.steps",
   "matrix.opacity",
   "matrix.lines",
+  "matrix.stepSize",
+  "matrix.spacing",
+  "matrix.offset",
+  "matrix.size",
 ] as const;
 
 export const matrixDefaults = {
   direction: "horizontal" as const,
   lines: 70,
-  opacity: 70,
+  offset: 3,
+  opacity: 85,
   palette: "blue" as const,
+  size: 84,
+  spacing: 2,
+  stepSize: 80,
   steps: 5,
 };
 
@@ -60,16 +68,16 @@ export function buildPatternModel(
     const palette = read("matrix.palette");
     const direction = read("matrix.direction");
     return buildMatrixModel({
-      density: wafer.density,
       direction: isMatrixDirectionId(direction) ? direction : matrixDefaults.direction,
-      gap: wafer.gap,
       height: size.height,
       lines: readNumber(read, "matrix.lines", matrixDefaults.lines),
+      offset: readNumber(read, "matrix.offset", matrixDefaults.offset),
       opacity: readNumber(read, "matrix.opacity", matrixDefaults.opacity),
       palette: isMatrixPaletteId(palette) ? palette : matrixDefaults.palette,
-      scale: wafer.scale,
-      seed: wafer.seed,
-      steps: Math.round(readNumber(read, "matrix.steps", matrixDefaults.steps)),
+      size: readNumber(read, "matrix.size", matrixDefaults.size),
+      spacing: readNumber(read, "matrix.spacing", matrixDefaults.spacing),
+      stepSize: readNumber(read, "matrix.stepSize", matrixDefaults.stepSize),
+      steps: readNumber(read, "matrix.steps", matrixDefaults.steps),
       width: size.width,
     });
   }

@@ -4,9 +4,18 @@
 
 Mode: product
 
-Active change: matrix-mode
+Active change: matrix-grid
 
 ## Decision Trail
+
+### matrix-grid
+
+- Entry type: focused
+- Change ID: matrix-grid
+- Request: Matrix looked too random; wanted one organized gradient on the canvas where stripes form a consistent grid, and Matrix-specific settings instead of the shared ones.
+- Changed owner: matrix-model.ts (single composition: main stack stepping left/right + offset second stack stepping right/bottom, all on one shared step grid; bands and guide lines on one global pitch; Cross adds aligned columns), app-schema.ts (Layout section hidden in Matrix via notEquals; Matrix adds Step size, Stripe spacing, Offset, Size), app-composition.tsx (Randomize covers the new settings), app-defaults.json.
+- Verification: Typecheck, build, browser check of the default Matrix composition against reference 1.
+- Risks: Existing local workspaces keep old Matrix values until Reset or Randomize.
 
 ### matrix-mode
 
