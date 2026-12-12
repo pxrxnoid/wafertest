@@ -1,8 +1,9 @@
 import { buildCircuitModel, isCircuitPaletteId, isCircuitStyleId } from "./circuit-model";
 import { buildMatrixModel, isMatrixDirectionId, isMatrixPaletteId } from "./matrix-model";
+import { buildSchemeModel, isSchemeCenterId, isSchemePlacementId, isSchemeTypeId } from "./scheme-model";
 import { buildWaferModel, readWaferParams, type WaferModel } from "./wafer-model";
 
-export type PatternMode = "wafer" | "circuit" | "matrix";
+export type PatternMode = "wafer" | "circuit" | "matrix" | "test";
 
 export const patternValueTargets = [
   "scene.mode",
@@ -27,7 +28,32 @@ export const patternValueTargets = [
   "matrix.spacing",
   "matrix.offset",
   "matrix.size",
+  "test.type",
+  "test.placement",
+  "test.center",
+  "test.centerSize",
+  "test.seed",
+  "test.lines",
+  "test.weight",
+  "test.size",
+  "test.centerColor",
+  "test.insideColor",
+  "test.outsideColor",
 ] as const;
+
+export const schemeDefaults = {
+  center: "square" as const,
+  centerColor: "#FF0000",
+  centerSize: 40,
+  insideColor: "#000000",
+  lines: 14,
+  outsideColor: "#D9D9D9",
+  placement: "outside" as const,
+  seed: 7,
+  size: 92,
+  type: "traces" as const,
+  weight: 3,
+};
 
 export const matrixDefaults = {
   direction: "horizontal" as const,
@@ -56,6 +82,11 @@ function readNumber(read: ValueReader, target: string, fallback: number): number
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
+function readColor(read: ValueReader, target: string, fallback: string): string {
+  const value = read(target);
+  return typeof value === "string" && value.length > 0 ? value : fallback;
+}
+
 const cache = new Map<string, WaferModel>();
 
 export function buildPatternModel(
@@ -64,6 +95,26 @@ export function buildPatternModel(
 ): WaferModel {
   const wafer = readWaferParams(read, size);
   const mode = read("scene.mode");
+  if (mode === "test") {
+    const type = read("test.type");
+    const placement = read("test.placement");
+    const center = read("test.center");
+    return buildSchemeModel({
+      center: isSchemeCenterId(center) ? center : schemeDefaults.center,
+      centerColor: readColor(read, "test.centerColor", schemeDefaults.centerColor),
+      centerSize: readNumber(read, "test.centerSize", schemeDefaults.centerSize),
+      height: size.height,
+      insideColor: readColor(read, "test.insideColor", schemeDefaults.insideColor),
+      lines: readNumber(read, "test.lines", schemeDefaults.lines),
+      outsideColor: readColor(read, "test.outsideColor", schemeDefaults.outsideColor),
+      placement: isSchemePlacementId(placement) ? placement : schemeDefaults.placement,
+      seed: readNumber(read, "test.seed", schemeDefaults.seed),
+      size: readNumber(read, "test.size", schemeDefaults.size),
+      type: isSchemeTypeId(type) ? type : schemeDefaults.type,
+      weight: readNumber(read, "test.weight", schemeDefaults.weight),
+      width: size.width,
+    });
+  }
   if (mode === "matrix") {
     const palette = read("matrix.palette");
     const direction = read("matrix.direction");

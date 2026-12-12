@@ -9,7 +9,8 @@ import { appIdentity } from "./app-identity";
 import { circuitPaletteOptions, circuitPaletteSwatch, circuitStyleOptions } from "./wafer/circuit-model";
 import { paletteSwatchSrc } from "./wafer/swatches";
 import { matrixDirectionOptions, matrixPaletteOptions, matrixPaletteSwatch } from "./wafer/matrix-model";
-import { circuitDefaults, matrixDefaults } from "./wafer/pattern-model";
+import { circuitDefaults, matrixDefaults, schemeDefaults } from "./wafer/pattern-model";
+import { schemeCenterOptions, schemePlacementOptions, schemeTypeOptions } from "./wafer/scheme-model";
 import { waferDefaults } from "./wafer/wafer-model";
 import { waferPaletteOptions, waferPaletteSwatch } from "./wafer/wafer-palettes";
 
@@ -18,8 +19,29 @@ const waferOnly = {
   all: [{ equals: "wafer", target: "scene.mode" }],
   mode: "conditional",
 } as const;
-const notMatrix = {
-  all: [{ notEquals: "matrix", target: "scene.mode" }],
+const testOnly = {
+  all: [{ equals: "test", target: "scene.mode" }],
+  mode: "conditional",
+} as const;
+const testOutside = {
+  all: [
+    { equals: "test", target: "scene.mode" },
+    { notEquals: "top", target: "test.placement" },
+  ],
+  mode: "conditional",
+} as const;
+const testInside = {
+  all: [
+    { equals: "test", target: "scene.mode" },
+    { notEquals: "outside", target: "test.placement" },
+  ],
+  mode: "conditional",
+} as const;
+const sharedLayout = {
+  all: [
+    { notEquals: "matrix", target: "scene.mode" },
+    { notEquals: "test", target: "scene.mode" },
+  ],
   mode: "conditional",
 } as const;
 const matrixOnly = {
@@ -84,6 +106,7 @@ export const appSchema = defineToolcraft({
                   { label: "Wafer", value: "wafer" },
                   { label: "Circuit", value: "circuit" },
                   { label: "Matrix", value: "matrix" },
+                  { label: "Test", value: "test" },
                 ],
                 orderRole: "mode",
                 target: "scene.mode",
@@ -113,7 +136,7 @@ export const appSchema = defineToolcraft({
             controls: {
               seed: {
                 ...liveOutput,
-                applicability: notMatrix,
+                applicability: sharedLayout,
                 defaultValue: waferDefaults.seed,
                 description:
                   "Picks a different deterministic arrangement of sections and components.",
@@ -127,7 +150,7 @@ export const appSchema = defineToolcraft({
                 type: "slider",
               },
               scale: {
-                applicability: notMatrix,
+                applicability: sharedLayout,
                 defaultValue: waferDefaults.scale,
                 description:
                   "Low values pack many small sections and fine cells; high values zoom in to fewer, larger blocks that still re-layout to the canvas.",
@@ -145,7 +168,7 @@ export const appSchema = defineToolcraft({
               },
               density: {
                 ...liveOutput,
-                applicability: notMatrix,
+                applicability: sharedLayout,
                 defaultValue: waferDefaults.density,
                 description:
                   "Share of cells that stay visible inside every section; 100% shows every cell.",
@@ -161,7 +184,7 @@ export const appSchema = defineToolcraft({
               },
               gap: {
                 ...liveOutput,
-                applicability: notMatrix,
+                applicability: sharedLayout,
                 defaultValue: waferDefaults.gap,
                 description:
                   "Space between sections, also used as the exact border on every edge of the canvas.",
@@ -436,6 +459,148 @@ export const appSchema = defineToolcraft({
             },
             id: "matrix",
             title: "Matrix",
+          },
+          {
+            controls: {
+              testType: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.type,
+                description: "Circuit family drawn on every side. Mix nests one type inside another.",
+                keyframeable: false,
+                label: "Type",
+                options: schemeTypeOptions.map((option) => ({ ...option })),
+                orderRole: "mode",
+                target: "test.type",
+                type: "select",
+              },
+              testPlacement: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.placement,
+                description: "Draws the circuit around the center, on top of it, or both.",
+                keyframeable: false,
+                label: "Circuit",
+                options: schemePlacementOptions.map((option) => ({ ...option })),
+                orderRole: "mode",
+                target: "test.placement",
+                type: "segmented",
+              },
+              testCenter: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.center,
+                description: "Proportions of the solid center.",
+                keyframeable: false,
+                label: "Center shape",
+                options: schemeCenterOptions.map((option) => ({ ...option })),
+                orderRole: "mode",
+                target: "test.center",
+                type: "segmented",
+              },
+              testSeed: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.seed,
+                description: "Picks a different arrangement of the chosen type.",
+                label: "Variation",
+                max: 999,
+                min: 1,
+                orderRole: "spatial",
+                sliderValueKind: "discrete",
+                step: 1,
+                target: "test.seed",
+                type: "slider",
+              },
+              testLines: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.lines,
+                description: "Number of lines leaving the short side of the center; more lines pack closer together.",
+                label: "Lines",
+                max: 40,
+                min: 4,
+                orderRole: "spatial",
+                sliderValueKind: "discrete",
+                step: 1,
+                target: "test.lines",
+                type: "slider",
+              },
+              testWeight: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.weight,
+                description: "Line thickness; capped so neighbouring lines never merge.",
+                label: "Thickness",
+                max: 12,
+                min: 1,
+                orderRole: "spatial",
+                sliderValueKind: "continuous",
+                step: 0.5,
+                target: "test.weight",
+                type: "slider",
+                unit: "px",
+              },
+              testCenterSize: {
+                ...liveOutput,
+                applicability: testOutside,
+                defaultValue: schemeDefaults.centerSize,
+                description: "Share of the whole figure taken by the center.",
+                label: "Center size",
+                max: 75,
+                min: 15,
+                orderRole: "spatial",
+                sliderValueKind: "continuous",
+                step: 1,
+                target: "test.centerSize",
+                type: "slider",
+                unit: "%",
+              },
+              testSize: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.size,
+                description: "Share of the canvas the whole figure covers.",
+                label: "Size",
+                max: 100,
+                min: 30,
+                orderRole: "spatial",
+                sliderValueKind: "continuous",
+                step: 1,
+                target: "test.size",
+                type: "slider",
+                unit: "%",
+              },
+              testCenterColor: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.centerColor,
+                label: "Center color",
+                orderRole: "color",
+                target: "test.centerColor",
+                type: "color",
+              },
+              testOutsideColor: {
+                ...liveOutput,
+                applicability: testOutside,
+                defaultValue: schemeDefaults.outsideColor,
+                label: "Outside lines",
+                orderRole: "color",
+                target: "test.outsideColor",
+                type: "color",
+              },
+              testInsideColor: {
+                ...liveOutput,
+                applicability: testInside,
+                defaultValue: schemeDefaults.insideColor,
+                label: "Top lines",
+                orderRole: "color",
+                target: "test.insideColor",
+                type: "color",
+              },
+            },
+            id: "test",
+            title: "Test Circuit",
           },
         ],
         title: "Wafer",

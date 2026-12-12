@@ -4,9 +4,18 @@
 
 Mode: product
 
-Active change: matrix-grid
+Active change: test-mode
 
 ## Decision Trail
+
+### test-mode
+
+- Entry type: focused
+- Change ID: test-mode
+- Request: New "Test" mode with organized circuit schemes symmetric on all four sides around (gray lines) or on top of (black lines) a solid red square or 16:9 center, with many circuit variations.
+- Changed owner: scheme-model.ts (side-local motifs mirrored to four sides; Traces, Lead frame, Pads, Resonator, Loops, Mix), pattern-model.ts dispatch, app-schema.ts (Test Circuit section; shared Layout hidden), app-composition.tsx Randomize, acceptance inventory, app-defaults.json.
+- Verification: Typecheck, build, browser view of every type and placement, geometry sweep over 2592 parameter combinations.
+- Risks: Mix with 4 lines and a 75% center can extend a few pixels past the Size bound. Protected acceptance and delivery gates not run.
 
 ### matrix-grid
 
