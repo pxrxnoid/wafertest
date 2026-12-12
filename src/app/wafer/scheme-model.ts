@@ -1,3 +1,4 @@
+import { directionIndex, directions, RouteGrid, type Port, type Pt } from "./scheme-router";
 import {
   createRandom,
   hashString,
@@ -8,24 +9,15 @@ import {
 } from "./wafer-model";
 
 /**
- * Test mode: a solid center surrounded by (or covered with) one organized circuit scheme.
- * Every motif is authored once for half a side in local coordinates and mirrored to all sides:
- *   t = distance from the side's middle, d = distance away from the core edge.
- * At depth d a side may use |t| <= L + d, so neighbouring sides meet on the 45° corner diagonal.
+ * Test mode: a solid center with one bold circuit on top of it and/or around it.
+ * Half of the composition is generated and repeated through a 2-way symmetry (half turn or mirror);
+ * the repeated half then gets small differences, so it reads as symmetric but never as a stamp.
+ * All geometry is in grid cells around the figure's middle until it reaches the Pen.
  */
 
-export type SchemeTypeId = "traces" | "leadframe" | "pads" | "resonator" | "loops" | "mix";
 export type SchemePlacementId = "outside" | "top" | "both";
 export type SchemeCenterId = "square" | "wide";
 
-export const schemeTypeOptions: readonly { label: string; value: SchemeTypeId }[] = [
-  { label: "Traces", value: "traces" },
-  { label: "Lead frame", value: "leadframe" },
-  { label: "Pads", value: "pads" },
-  { label: "Resonator", value: "resonator" },
-  { label: "Loops", value: "loops" },
-  { label: "Mix", value: "mix" },
-];
 export const schemePlacementOptions: readonly { label: string; value: SchemePlacementId }[] = [
   { label: "Outside", value: "outside" },
   { label: "On top", value: "top" },
@@ -36,73 +28,40 @@ export const schemeCenterOptions: readonly { label: string; value: SchemeCenterI
   { label: "16:9", value: "wide" },
 ];
 
-function isOption<T extends string>(options: readonly { value: T }[], value: unknown): value is T {
-  return options.some((option) => option.value === value);
-}
-export const isSchemeTypeId = (value: unknown): value is SchemeTypeId => isOption(schemeTypeOptions, value);
 export const isSchemePlacementId = (value: unknown): value is SchemePlacementId =>
-  isOption(schemePlacementOptions, value);
-export const isSchemeCenterId = (value: unknown): value is SchemeCenterId => isOption(schemeCenterOptions, value);
+  schemePlacementOptions.some((option) => option.value === value);
+export const isSchemeCenterId = (value: unknown): value is SchemeCenterId =>
+  schemeCenterOptions.some((option) => option.value === value);
 
 export type SchemeParams = Readonly<{
   center: SchemeCenterId;
   centerColor: string;
   centerSize: number;
+  detail: number;
   height: number;
   insideColor: string;
-  lines: number;
+  irregularity: number;
   outsideColor: string;
   placement: SchemePlacementId;
   seed: number;
   size: number;
-  type: SchemeTypeId;
   weight: number;
   width: number;
 }>;
 
-type Pt = readonly [number, number];
 type Random = () => number;
-type SingleType = Exclude<SchemeTypeId, "mix">;
+type Map2 = (p: Pt) => Pt;
 
-/* ---------- drawing surface ---------- */
+const DIAGONAL = Math.PI / 4;
 
-/** One color; batches fills and strokes so exports stay small and easy to recolor. */
-class Pen {
-  private readonly fills: string[] = [];
-  private readonly strokes = new Map<number, string[]>();
-  count = 0;
-
-  constructor(private readonly color: string) {}
-
-  fill(d: string): void {
-    this.fills.push(d);
-    this.count += 1;
-  }
-
-  stroke(width: number, d: string): void {
-    const key = Math.round(width * 100) / 100;
-    const list = this.strokes.get(key);
-    if (list) list.push(d);
-    else this.strokes.set(key, [d]);
-    this.count += 1;
-  }
-
-  shapes(): WaferShape[] {
-    const strokes = [...this.strokes].map(([strokeWidth, parts]) => ({
-      d: parts.join(""),
-      fill: null,
-      opacity: 1,
-      stroke: this.color,
-      strokeWidth,
-    }));
-    if (this.fills.length === 0) return strokes;
-    return [...strokes, { d: this.fills.join(""), fill: this.color, opacity: 1, stroke: null, strokeWidth: 0 }];
-  }
+function pick<T>(random: Random, items: readonly T[]): T {
+  return items[Math.floor(random() * items.length)]!;
 }
+
+/* ---------- drawing ---------- */
 
 const KAPPA = 0.5523;
 
-/** Polyline path; `radius` rounds every corner (used for serpentine resonators). */
 function linePath(points: readonly Pt[], radius = 0, close = false): string {
   const at = (p: Pt): string => `${num(p[0])} ${num(p[1])}`;
   if (points.length < 2) return "";
@@ -110,15 +69,11 @@ function linePath(points: readonly Pt[], radius = 0, close = false): string {
   for (let i = 1; i < points.length; i += 1) {
     const p = points[i]!;
     const next = points[i + 1];
-    if (!next || radius <= 0) {
-      d += `L${at(p)}`;
-      continue;
-    }
     const prev = points[i - 1]!;
     const lenA = Math.hypot(p[0] - prev[0], p[1] - prev[1]);
-    const lenB = Math.hypot(next[0] - p[0], next[1] - p[1]);
+    const lenB = next ? Math.hypot(next[0] - p[0], next[1] - p[1]) : 0;
     const r = Math.min(radius, lenA / 2, lenB / 2);
-    if (r < 0.01) {
+    if (!next || r < 0.01) {
       d += `L${at(p)}`;
       continue;
     }
@@ -131,485 +86,567 @@ function linePath(points: readonly Pt[], radius = 0, close = false): string {
   return close ? `${d}z` : d;
 }
 
-function circlePath(cx: number, cy: number, r: number): string {
-  return `M${num(cx - r)} ${num(cy)}a${num(r)} ${num(r)} 0 1 0 ${num(r * 2)} 0a${num(r)} ${num(r)} 0 1 0 ${num(-r * 2)} 0z`;
+function circlePath([cx, cy]: Pt, r: number, clockwise: boolean): string {
+  const arc = `a${num(r)} ${num(r)} 0 1 ${clockwise ? 1 : 0}`;
+  return `M${num(cx - r)} ${num(cy)}${arc} ${num(r * 2)} 0${arc} ${num(-r * 2)} 0z`;
 }
 
-function rectPoints(cx: number, cy: number, w: number, h: number): Pt[] {
+function signedArea(points: readonly Pt[]): number {
+  return points.reduce((sum, [x, y], i) => {
+    const [nx, ny] = points[(i + 1) % points.length]!;
+    return sum + x * ny - nx * y;
+  }, 0);
+}
+
+/** One color. Solids wind one way and holes the other, so cut-outs survive every export. */
+class Pen {
+  private readonly solids: string[] = [];
+  private readonly strokes = new Map<number, string[]>();
+
+  constructor(
+    private readonly color: string,
+    private readonly origin: Pt,
+    private readonly cell: number,
+    /** Line width in cells. */
+    readonly lw: number,
+  ) {}
+
+  private px([x, y]: Pt): Pt {
+    return [this.origin[0] + x * this.cell, this.origin[1] + y * this.cell];
+  }
+
+  polygon(points: readonly Pt[], hole = false): void {
+    const px = points.map((p) => this.px(p));
+    const clockwise = signedArea(px) > 0;
+    this.solids.push(linePath(clockwise === hole ? px.reverse() : px, 0, true));
+  }
+
+  disc(center: Pt, r: number, hole = false): void {
+    this.solids.push(circlePath(this.px(center), r * this.cell, !hole));
+  }
+
+  line(points: readonly Pt[], radius: number, width = this.lw, close = false): void {
+    const px = Math.round(width * this.cell * 100) / 100;
+    const list = this.strokes.get(px) ?? [];
+    list.push(linePath(points.map((p) => this.px(p)), radius * this.cell, close));
+    this.strokes.set(px, list);
+  }
+
+  section(id: string): WaferSection {
+    const shapes: WaferShape[] = [...this.strokes].map(([strokeWidth, parts]) => ({
+      d: parts.join(""),
+      fill: null,
+      opacity: 1,
+      stroke: this.color,
+      strokeWidth,
+    }));
+    let elementCount = this.solids.length;
+    for (const parts of this.strokes.values()) elementCount += parts.length;
+    if (this.solids.length > 0) {
+      shapes.push({ d: this.solids.join(""), fill: this.color, opacity: 1, stroke: null, strokeWidth: 0 });
+    }
+    return { elementCount, id, shapes };
+  }
+}
+
+function box(cx: number, cy: number, hw: number, hh = hw): Pt[] {
   return [
-    [cx - w / 2, cy - h / 2],
-    [cx + w / 2, cy - h / 2],
-    [cx + w / 2, cy + h / 2],
-    [cx - w / 2, cy + h / 2],
+    [cx - hw, cy - hh],
+    [cx + hw, cy - hh],
+    [cx + hw, cy + hh],
+    [cx - hw, cy + hh],
   ];
 }
 
-type Map2 = (t: number, d: number) => Pt;
+/* ---------- components ---------- */
 
-/** Draws in side-local coordinates and repeats the mark through every mirror. */
-class Side {
-  constructor(
-    /** Half length of the core edge this side sits on. */
-    readonly L: number,
-    private readonly maps: readonly Map2[],
-    private readonly pen: Pen,
-    private readonly lw: number,
-  ) {}
+type Part =
+  | Readonly<{ kind: "snake"; reach: number; strokes: number }>
+  | Readonly<{ kind: "coin"; style: "coin" | "disc" | "solid" }>
+  | Readonly<{ kind: "chip"; style: "quad" | "coin" | "window" }>
+  | Readonly<{ kind: "trio" }>
+  | Readonly<{ kind: "quad" }>;
 
-  private mapsFor(t: number): readonly Map2[] {
-    // Marks on the axis are their own mirror image; draw them once.
-    return Math.abs(t) < 0.01 ? this.maps.filter((_, index) => index % 2 === 0) : this.maps;
-  }
-
-  line(points: readonly Pt[], width = this.lw, radius = 0): void {
-    const onAxis = points.every(([t]) => Math.abs(t) < 0.01);
-    for (const map of onAxis ? this.mapsFor(0) : this.maps) {
-      this.pen.stroke(width, linePath(points.map(([t, d]) => map(t, d)), radius));
-    }
-  }
-
-  outline(points: readonly Pt[], width = this.lw): void {
-    for (const map of this.maps) this.pen.stroke(width, linePath(points.map(([t, d]) => map(t, d)), 0, true));
-  }
-
-  dot(t: number, d: number, r: number): void {
-    for (const map of this.mapsFor(t)) this.pen.fill(circlePath(...map(t, d), r));
-  }
-
-  ring(t: number, d: number, r: number, width = this.lw): void {
-    for (const map of this.mapsFor(t)) this.pen.stroke(width, circlePath(...map(t, d), r));
-  }
-
-  /** Axis-aligned box: `along` is its size on t, `deep` on d. */
-  box(t: number, d: number, along: number, deep: number, filled = true): void {
-    for (const map of this.mapsFor(t)) {
-      const path = linePath(rectPoints(t, d, along, deep).map(([x, y]) => map(x, y)), 0, true);
-      if (filled) this.pen.fill(path);
-      else this.pen.stroke(this.lw, path);
-    }
-  }
-}
-
-type Frame = Readonly<{
-  /** Corner reserve: motifs stay out of the outer 2c × 2c corner squares. */
-  c: number;
-  /** Depth available outside the core. */
-  depth: number;
-  lw: number;
-  pitch: number;
-  random: Random;
-  /** [top/bottom, left/right]; a square core makes them identical. */
-  sides: readonly Side[];
+type Component = Readonly<{
+  angle: number;
+  hh: number;
+  hw: number;
+  part: Part;
+  ports: readonly Port[];
+  x: number;
+  y: number;
 }>;
 
-function chance(random: Random, probability: number): boolean {
-  return random() < probability;
-}
+const SNAKE_PITCH = 1.5;
+const COIN = 1.55;
+const CHIP = 4;
 
-function pick<T>(random: Random, items: readonly T[]): T {
-  return items[Math.floor(random() * items.length)]!;
-}
-
-function pinPositions(L: number, pitch: number): number[] {
-  const count = Math.max(1, Math.floor((L - pitch * 0.35) / pitch));
-  return Array.from({ length: count }, (_, i) => (i + 0.5) * pitch);
-}
-
-type Terminal = "dot" | "ring" | "square" | "bar";
-
-/** Ends a line that arrives along d; returns where the line itself should stop. */
-function drawTerminal(side: Side, kind: Terminal, t: number, d: number, r: number): number {
-  if (kind === "dot") side.dot(t, d - r, r);
-  else if (kind === "ring") {
-    side.ring(t, d - r, r);
-    return d - r * 2;
-  } else if (kind === "square") side.box(t, d - r, r * 2, r * 2);
-  else side.box(t, d - r * 1.8, r * 1.5, r * 3.6);
-  return d - r;
-}
-
-/** Small package with legs on the two edges parallel to t. */
-function drawPackage(side: Side, t: number, d: number, along: number, deep: number, filled: boolean, lw: number): void {
-  side.box(t, d, along, deep, filled);
-  const legs = Math.max(2, Math.min(6, Math.floor(along / (lw * 4))));
-  const leg = Math.max(lw * 2, deep * 0.22);
-  for (let i = 0; i < legs; i += 1) {
-    const x = t - along / 2 + ((i + 0.5) * along) / legs;
-    side.line([[x, d - deep / 2], [x, d - deep / 2 - leg]]);
-    side.line([[x, d + deep / 2], [x, d + deep / 2 + leg]]);
+/** Half width and half height in cells. */
+function partSize(part: Part): Pt {
+  switch (part.kind) {
+    case "snake":
+      return [((part.strokes - 1) * SNAKE_PITCH) / 2, part.reach];
+    case "coin":
+      return [COIN, COIN];
+    case "chip":
+      return [CHIP, CHIP];
+    case "trio":
+      return [3.5, 0.9];
+    case "quad":
+      return [2.1, 2.1];
   }
-  if (!filled) side.dot(t, d, Math.min(along, deep) * 0.12);
 }
 
-/* ---------- circuit types ---------- */
+function place(x: number, y: number, angle: number): Map2 {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return ([u, v]) => [x + u * cos - v * sin, y + u * sin + v * cos];
+}
 
-/** Parallel bus from chip pins: groups fan apart with 45° bends and end in terminals. */
-function drawTraces({ c, depth: D, lw, pitch: p, random, sides }: Frame): void {
-  const groups = pick(random, [1, 2, 3, 3, 4]);
-  const bend = D * (0.12 + random() * 0.1);
-  const spread = 0.8 + random() * 0.2;
-  const endStyle = pick(random, ["flat", "stairs", "vee", "alternate"] as const);
-  const terminal = pick<Terminal>(random, ["dot", "ring", "square", "dot"]);
-  const pinFilled = chance(random, 0.5);
-  const pinDepth = Math.min(D * 0.09, p * 1.1);
-  const parts = chance(random, 0.75);
-  const partFilled = chance(random, 0.4);
-  const r = Math.min(D * 0.08, Math.max(lw * 1.1, p * 0.27));
+/** A port on the part's local axis `side` (0 = +u, 1 = +v, 2 = -u, 3 = -v), `edge` away from its middle. */
+function makePort(x: number, y: number, angle: number, side: number, edge: number, offset = 0): Port {
+  const heading = angle + (side * Math.PI) / 2;
+  const dir = directionIndex(Math.cos(heading), Math.sin(heading));
+  const [dx, dy] = directions[dir]!;
+  const step = Math.hypot(dx, dy);
+  const reach = Math.floor((edge + 1) / step + 0.02) + 1;
+  const ox = (-dy / step) * offset;
+  const oy = (dx / step) * offset;
+  return {
+    at: [x + ox + (dx / step) * edge, y + oy + (dy / step) * edge],
+    dir,
+    out: [Math.round(x + ox + dx * reach), Math.round(y + oy + dy * reach)],
+  };
+}
 
-  for (const side of sides) {
-    const pins = pinPositions(side.L, p);
-    const n = pins.length;
-    const maxShift = Math.max(0, Math.min(D * 0.58, side.L + D - c * 2 - p * 0.5 - pins[n - 1]!)) * spread;
-    const stagger = Math.min(p * 0.414, (D * 0.2) / n);
-    const groupOf = (i: number): number => Math.min(groups - 1, Math.floor((i * groups) / n));
-    const startOf = (i: number): number => pinDepth + bend + (n - 1 - i) * stagger;
-    const shiftOf = (g: number): number => {
-      const wanted = groups === 1 ? maxShift * 0.6 : (g / (groups - 1)) * maxShift;
-      const first = pins.findIndex((_, i) => groupOf(i) === g);
-      // Leave room for the terminal so no line runs past the figure's edge.
-      return Math.max(0, Math.min(wanted, D - startOf(Math.max(0, first)) - r * 3));
-    };
+function createComponent(part: Part, x: number, y: number, angle: number): Component {
+  const [hw, hh] = partSize(part);
+  const sides = [0, 1, 2, 3];
+  let ports: Port[] = [];
+  if (part.kind === "snake") ports = [0, 2].map((side) => makePort(x, y, angle, side, hw + 0.8));
+  else if (part.kind === "coin") ports = sides.map((side) => makePort(x, y, angle, side, hw - 0.1));
+  else if (part.kind === "chip") {
+    const offsets = angle === 0 ? [-2, 2] : [0];
+    ports = sides.flatMap((side) => offsets.map((offset) => makePort(x, y, angle, side, hw, offset)));
+  }
+  return { angle, hh, hw, part, ports, x, y };
+}
 
-    pins.forEach((t, i) => {
-      const g = groupOf(i);
-      const shift = shiftOf(g);
-      const start = startOf(i);
-      const first = pins.findIndex((_, j) => groupOf(j) === g);
-      const size = pins.filter((_, j) => groupOf(j) === g).length;
-      const local = i - first;
-      const step = r * 2.6;
-      const back =
-        endStyle === "flat"
-          ? 0
-          : endStyle === "stairs"
-            ? (local % 4) * step
-            : endStyle === "alternate"
-              ? (local % 2) * step * 1.2
-              : Math.min(Math.abs(local - (size - 1) / 2), 4) * step;
-      const end = Math.max(start + shift + r * 3, D - back);
-      side.box(t, pinDepth / 2, p * 0.5, pinDepth, pinFilled);
-      const stop = drawTerminal(side, terminal, t + shift, end, r);
-      side.line([[t, pinDepth], [t, start], [t + shift, start + shift], [t + shift, stop]]);
-    });
+function drawComponent(pen: Pen, component: Component, after: Map2): void {
+  const { angle, hh, hw, part, x, y } = component;
+  const local = place(x, y, angle);
+  const map: Map2 = (p) => after(local(p));
+  const square = (u: number, v: number, half: number, hole = false): void =>
+    pen.polygon(box(u, v, half).map(map), hole);
+  const grid2 = (offset: number, half: number, hole = false): void => {
+    for (const u of [-1, 1]) for (const v of [-1, 1]) square(u * offset, v * offset, half, hole);
+  };
+  const eye = (hole: number, dot: number): void => {
+    pen.disc(map([0, 0]), hole, true);
+    pen.disc(map([0, 0]), dot);
+  };
+  switch (part.kind) {
+    case "snake": {
+      const points: Pt[] = [[-hw - 0.8, 0], [-hw, 0]];
+      for (let i = 0; i < part.strokes; i += 1) {
+        const u = -hw + i * SNAKE_PITCH;
+        const way = i % 2 === 0 ? 1 : -1;
+        if (i > 0) points.push([u, -way * hh]);
+        if (i < part.strokes - 1) points.push([u, way * hh]);
+      }
+      points.push([hw, 0], [hw + 0.8, 0]);
+      pen.line(points.map(map), SNAKE_PITCH / 2);
+      return;
+    }
+    case "coin":
+      if (part.style === "disc") pen.disc(map([0, 0]), hw);
+      else square(0, 0, hw);
+      if (part.style !== "solid") eye(hw * 0.62, hw * 0.32);
+      return;
+    case "chip":
+      // Only this one large square is ever outlined; everything small is solid.
+      if (part.style === "quad") {
+        pen.line(box(0, 0, hw - pen.lw * 0.6).map(map), 0, pen.lw * 1.2, true);
+        grid2(1.35, 0.95);
+        return;
+      }
+      square(0, 0, hw);
+      if (part.style === "coin") eye(hw * 0.62, hw * 0.34);
+      else grid2(1.4, 0.95, true);
+      return;
+    case "trio":
+      for (const u of [-1, 0, 1]) square(u * 2.6, 0, 0.9);
+      return;
+    case "quad":
+      grid2(1.2, 0.9);
+  }
+}
 
-    // Components sit centred in the open wedges between neighbouring groups.
-    if (!parts) continue;
-    for (let g = 0; g + 1 < groups; g += 1) {
-      const left = pins.filter((_, i) => groupOf(i) === g).pop();
-      const rightIndex = pins.findIndex((_, i) => groupOf(i) === g + 1);
-      if (left === undefined || rightIndex < 0) continue;
-      const from = left + shiftOf(g) + p * 0.9;
-      const to = pins[rightIndex]! + shiftOf(g + 1) - p * 0.9;
-      const clearFrom = startOf(rightIndex) + shiftOf(g + 1);
-      const along = Math.min(to - from, D * 0.3);
-      const deep = Math.min((D - clearFrom) * 0.5, along * 0.7);
-      if (along > p * 1.2 && deep > lw * 4) {
-        drawPackage(side, (from + to) / 2, (clearFrom + D) / 2, along, deep, partFilled, lw);
+/* ---------- composition ---------- */
+
+type ExitStyle = "launch" | "pad" | "disc" | "plain";
+type Wire = Readonly<{ exit?: ExitStyle; points: readonly Pt[] }>;
+type Drawn = Readonly<{ after: Map2; component: Component }>;
+type Layout = Readonly<{ drawn: readonly Drawn[]; score: number; wires: readonly Wire[] }>;
+
+type Area = Readonly<{
+  /** Half width and half height in cells. */
+  a: number;
+  b: number;
+  /** Solid middle the circuit starts from; null when the circuit sits on top of the center. */
+  core: Pt | null;
+  detail: number;
+  irregularity: number;
+}>;
+
+const identity: Map2 = (p) => p;
+
+function distance(a: Pt, b: Pt): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+}
+
+function simplify(points: readonly Pt[]): Pt[] {
+  const result: Pt[] = [];
+  for (const p of points) {
+    const b = result[result.length - 1];
+    if (b && distance(b, p) < 0.01) continue;
+    const a = result[result.length - 2];
+    if (a && b && Math.abs((b[0] - a[0]) * (p[1] - b[1]) - (b[1] - a[1]) * (p[0] - b[0])) < 0.02) result.pop();
+    result.push(p);
+  }
+  return result;
+}
+
+function composeLayout(area: Area, random: Random): Layout {
+  const { a, b, core, detail } = area;
+  const irregular = area.irregularity / 100;
+  const m = Math.floor(a);
+  const n = Math.floor(b);
+  const upright = [0, Math.PI / 2];
+
+  // Symmetry: a half turn around the middle, or a mirror across one axis.
+  const turn = random() < 0.68;
+  const axisAngle = turn && random() < 0.7 ? pick(random, [DIAGONAL, -DIAGONAL]) : pick(random, upright);
+  const ax = Math.cos(axisAngle);
+  const ay = Math.sin(axisAngle);
+  const sideways = Math.abs(ax) > 0.5;
+  const twin: Map2 = turn ? ([x, y]) => [-x, -y] : sideways ? ([x, y]) => [-x, y] : ([x, y]) => [x, -y];
+  const twinPort = (port: Port): Port => {
+    const [dx, dy] = twin(directions[port.dir]!);
+    return { at: twin(port.at), dir: directionIndex(dx, dy), out: twin(port.out) };
+  };
+  const sideOf = (x: number, y: number): number => x * ax + y * ay;
+  const grid = new RouteGrid(m, n, sideOf);
+
+  const drawn: Drawn[] = [];
+  const wires: Wire[] = [];
+  const centers: Pt[] = [];
+  const exits: Pt[] = [];
+  const usedPorts = new Set<Port>();
+  const linked = new Set<Component>();
+  let wanted = 0;
+  let made = 0;
+  let bends = 0;
+  let detours = 0;
+
+  /* Middle of the figure. */
+  const corePorts: Port[] = [];
+  const addMiddle = (component: Component): void => {
+    drawn.push({ after: identity, component });
+    grid.markBox([component.x, component.y], [component.hw + 1, component.hh + 1], component.angle);
+    centers.push([component.x, component.y]);
+  };
+  if (core) {
+    grid.markBox([0, 0], [core[0] + 1, core[1] + 1]);
+    const spacing = detail >= 7 ? 3 : 4;
+    for (let side = 0; side < 4; side += 1) {
+      const count = Math.max(1, Math.floor((core[(side + 1) % 2]! * 2 - 2) / spacing));
+      for (let i = 0; i < count; i += 1) {
+        const offset = Math.round((i - (count - 1) / 2) * spacing);
+        const port = makePort(0, 0, 0, side, core[side % 2]!, offset);
+        if (sideOf(...port.out) >= 1) corePorts.push(port);
       }
     }
-  }
-}
-
-/** Lead frame: thick leads fan from the die to a ring of bars. */
-function drawLeadframe({ c, depth: D, lw, pitch: p, random, sides }: Frame): void {
-  const knee = 0.06 + random() * 0.1;
-  const fanEnd = 0.48 + random() * 0.1;
-  const barStyle = pick(random, ["solid", "outline", "line"] as const);
-  const blobs = chance(random, 0.65);
-  const rail = chance(random, 0.6);
-  const split = chance(random, 0.35);
-  const barWidth = 0.42 + random() * 0.18;
-
-  for (const side of sides) {
-    const pins = pinPositions(side.L, p);
-    const n = pins.length;
-    const outer = Math.min(p * 2.6, (side.L + D * fanEnd * 0.86) / n, (side.L + D - c * 2 - p * 0.3) / n);
-    const lead = Math.min(Math.max(lw * 1.5, p * 0.3), p * 0.5);
-    const barEnd = rail ? D * 0.93 : D;
-    const barStart = D * (fanEnd + 0.15);
-    pins.forEach((t, i) => {
-      const x = (i + 0.5) * outer;
-      const tip = D * (fanEnd + 0.07);
-      side.line([[t, D * 0.03], [t, D * knee], [x, D * fanEnd], [x, tip]], lead);
-      if (blobs) side.dot(x, tip, Math.min(outer * 0.34, lead * 1.05));
-      const pieces: readonly Pt[] = split
-        ? [[barStart, barStart + (barEnd - barStart) * 0.44], [barStart + (barEnd - barStart) * 0.56, barEnd]]
-        : [[barStart, barEnd]];
-      for (const [from, to] of pieces) {
-        if (barStyle === "line") side.line([[x, from + lead / 2], [x, to - lead / 2]], Math.min(outer * 0.5, lead * 1.5));
-        else side.box(x, (from + to) / 2, outer * barWidth, to - from, barStyle === "solid");
+  } else if (random() < 0.62) {
+    const roomy = Math.min(m, n) >= 15;
+    const most = Math.floor((turn && Math.abs(ax * ay) > 0.1 ? n * 1.15 : sideways ? m : n) / SNAKE_PITCH);
+    let strokes = Math.max(4, Math.min(most, roomy ? 7 + Math.floor(random() * 5) : 5 + Math.floor(random() * 3)));
+    // An odd count survives the half turn, an even one the mirror.
+    if ((strokes % 2 === 1) !== turn) strokes -= 1;
+    const reach = roomy ? pick(random, [2.5, 3]) : 2;
+    const snake = createComponent({ kind: "snake", reach, strokes }, 0, 0, axisAngle);
+    addMiddle(snake);
+    corePorts.push(snake.ports[0]!);
+    if (random() < 0.75) {
+      const away = snake.hh + 2.6;
+      for (const side of [-1, 1]) {
+        addMiddle(createComponent({ kind: "trio" }, -ay * away * side, ax * away * side, axisAngle));
       }
-    });
-    if (rail) side.line([[0, D], [outer * n, D]], lw * 1.4);
+    }
+  } else {
+    const style = pick(random, ["quad", "coin", "window"] as const);
+    const chip = createComponent({ kind: "chip", style }, 0, 0, random() < 0.5 ? 0 : DIAGONAL);
+    addMiddle(chip);
+    corePorts.push(...chip.ports.filter((port) => sideOf(...port.out) >= 1));
   }
-}
+  for (const port of corePorts) grid.protect(port, 3);
 
-/** Rows of round pads joined to the die by straight runs and half-pitch jogs. */
-function drawPads({ c, depth: D, lw, pitch, random, sides }: Frame): void {
-  const q = pitch * 1.35;
-  const rows = Math.max(2, Math.min(pick(random, [2, 3, 3, 4]), Math.floor((D * 0.8) / (q * 1.1))));
-  const first = D * (0.2 + random() * 0.1);
-  const r = Math.max(lw * 1.5, q * 0.25);
-  const hollowRow = chance(random, 0.6) ? Math.floor(random() * rows) : -1;
-  const squareEvery = pick(random, [0, 0, 4, 5]);
-  const wrap = chance(random, 0.8);
-  const depthOf = (row: number): number => first + ((D - r - first) * row) / (rows - 1);
-  const gapTo = (row: number): number => (row === hollowRow ? r : 0);
+  /* Components: each lands where it has the most room, which spreads them evenly. */
+  const addComponent = (
+    part: Part,
+    angles: readonly number[],
+    prefer: (x: number, y: number) => number = () => 0,
+  ): Component | null => {
+    const [hw, hh] = partSize(part);
+    const decor = part.kind === "quad" || part.kind === "trio";
+    const extra = decor ? 1 : 1.5;
+    const need: Pt = [hw + extra + (part.kind === "snake" ? 1 : 0), hh + extra];
+    let best: { angle: number; score: number; x: number; y: number } | null = null;
+    for (let attempt = 0; attempt < 140; attempt += 1) {
+      const x = Math.round((random() * 2 - 1) * (m - 3));
+      const y = Math.round((random() * 2 - 1) * (n - 3));
+      const angle = pick(random, angles);
+      if (!grid.boxFree([x, y], need, angle, 1, decor ? 1 : part.kind === "snake" ? 3 : 4)) continue;
+      const room = Math.min(12, ...centers.map((center) => distance(center, [x, y])));
+      const score = room + prefer(x, y) + random() * 2;
+      if (!best || score > best.score) best = { angle, score, x, y };
+    }
+    if (!best) return null;
+    const component = createComponent(part, best.x, best.y, best.angle);
+    const spot: Pt = [best.x, best.y];
+    grid.markBox(spot, [hw + 1, hh + 1], best.angle);
+    grid.markBox(twin(spot), [hw + 1, hh + 1], turn ? best.angle : -best.angle);
+    centers.push(spot, twin(spot));
+    for (const port of component.ports) {
+      grid.protect(port, 2);
+      grid.protect(twinPort(port), 2);
+    }
+    return component;
+  };
+  /** The repeated half may turn a small solid part by 45 degrees. */
+  const drawPair = (component: Component, mayDiffer: boolean): void => {
+    const { angle, part, x, y } = component;
+    const differs = mayDiffer && random() < irregular * 0.6;
+    drawn.push({ after: identity, component });
+    drawn.push({ after: twin, component: differs ? createComponent(part, x, y, angle + DIAGONAL) : component });
+  };
 
-  for (const side of sides) {
-    for (let row = 0; row < rows; row += 1) {
-      const d = depthOf(row);
-      const last = row === rows - 1;
-      const limit = last ? Math.min(side.L + d - q * 0.6, side.L + D - c * 2 - r - lw) : side.L - q * 0.2;
-      const offset = row % 2 === 0 ? 0.5 : 0;
-      for (let i = 0; (i + offset) * q <= limit; i += 1) {
-        const t = (i + offset) * q;
-        if (row === hollowRow) side.ring(t, d, r);
-        else if (squareEvery && i % squareEvery === squareEvery - 1) side.box(t, d, r * 2, r * 2);
-        else side.dot(t, d, r);
+  const tilted = random() < 0.5;
+  const coinStyle = pick(random, ["coin", "coin", "disc", "solid"] as const);
+  const coinAngles = tilted && coinStyle !== "disc" ? [DIAGONAL] : [0];
+  const snakeAngles = tilted && random() < 0.5 ? [DIAGONAL, -DIAGONAL] : upright;
+  const spread = Math.sqrt(a / b);
+  const coinCount = Math.max(1, Math.round((0.8 + detail * 0.2) * spread));
+  const snakeCount = Math.max(1, Math.round((0.8 + detail * 0.22) * spread));
+  const snakes: Component[] = [];
+  const coins: Component[] = [];
 
-        const from = d - gapTo(row);
-        if (t <= side.L - q * 0.2) {
-          if (row <= 1) side.line([[t, 0], [t, from]]);
-          else if (t < 0.01) side.line([[0, depthOf(row - 2) + gapTo(row - 2)], [0, from]]);
-          else {
-            const below = depthOf(row - 1) + gapTo(row - 1);
-            const bend = below + (from - below - q / 2) / 2;
-            side.line([[t - q / 2, below], [t - q / 2, bend], [t, bend + q / 2], [t, from]]);
-          }
-        } else if (wrap && last) {
-          // 45° link around the corner; the neighbouring side draws the other half.
-          const x = t - side.L;
-          const middle = (x + d) / 2;
-          if (middle < D - c * 2 - lw && x < d) {
-            const inset = gapTo(row) * Math.SQRT1_2;
-            side.line([[t + inset, d - inset], [side.L + middle, middle]]);
-          }
+  const snakeReach = pick(random, [2.5, 3, 3]);
+  const snakeStrokes = 5 + Math.floor(random() * 3);
+  for (let i = 0; i < snakeCount; i += 1) {
+    const snake =
+      addComponent({ kind: "snake", reach: snakeReach, strokes: snakeStrokes }, snakeAngles) ??
+      addComponent({ kind: "snake", reach: 2, strokes: 5 }, snakeAngles) ??
+      addComponent({ kind: "snake", reach: 1.75, strokes: 4 }, snakeAngles);
+    if (snake) snakes.push(snake);
+  }
+  const anchor: Pt = corePorts[0]?.out ?? [0, 0];
+  for (let i = 0; i < coinCount; i += 1) {
+    // The first coin sits next to the middle piece, like the couplers at the ends of a resonator.
+    const near = !core && i === 0;
+    const coin = addComponent({ kind: "coin", style: coinStyle }, coinAngles, (x, y) =>
+      near ? -distance([x, y], anchor) * 1.2 : 0,
+    );
+    if (coin) coins.push(coin);
+  }
+
+  const corner = addComponent({ kind: "quad" }, [tilted ? DIAGONAL : 0], (x, y) => (Math.abs(x) / m + Math.abs(y) / n) * 14);
+  if (corner) drawPair(corner, true);
+
+  /* Wires. */
+  const record = (from: Port, to: Port, cells: readonly Pt[], exit?: ExitStyle): void => {
+    const points = simplify([from.at, ...cells, to.at]);
+    bends += points.length - 2;
+    detours += Math.max(0, cells.length / (distance(from.out, to.out) + 4) - 1.15);
+    grid.markPath(cells);
+    wires.push({ exit, points });
+  };
+  const wirePair = (from: Port, to: Port, cells: readonly Pt[], exit?: ExitStyle, moved: readonly Port[] = []): void => {
+    record(from, to, cells, exit);
+    made += 1;
+    const twinFrom = twinPort(from);
+    const twinTo = twinPort(to);
+    const copy = cells.map(twin);
+    for (const target of exit ? moved.filter((port) => exitClear(port, -1)) : [twinTo]) {
+      const same = target.out[0] === twinTo.out[0] && target.out[1] === twinTo.out[1];
+      const usable = same && copy.every(([x, y]) => grid.free(x, y, -1)) ? copy : grid.route(twinFrom, target, -1);
+      if (!usable) continue;
+      record(twinFrom, target, usable, exit);
+      if (exit) exits.push(target.out);
+      return;
+    }
+    made -= 0.8;
+  };
+  const openPorts = (ports: readonly Port[]): Port[] => ports.filter((port) => !usedPorts.has(port));
+  const join = (fromPorts: readonly Port[], target: Component, source?: Component): boolean => {
+    wanted += 1;
+    const pairs = openPorts(fromPorts)
+      .flatMap((from) => openPorts(target.ports).map((to) => ({ far: distance(from.out, to.out), from, to })))
+      .sort((p, q) => p.far - q.far)
+      .slice(0, 5);
+    for (const { from, to } of pairs) {
+      const cells = grid.route(from, to, 1);
+      if (!cells) continue;
+      usedPorts.add(from).add(to);
+      linked.add(target);
+      if (source) linked.add(source);
+      wirePair(from, to, cells);
+      return true;
+    }
+    return false;
+  };
+
+  const exitPort = (side: number, along: number): Port => {
+    const [dx, dy] = directions[side * 2]!;
+    const dir = (side * 2 + 4) % 8;
+    return side % 2 === 0
+      ? { at: [dx * a, along], dir, out: [dx * (m - 3), along] }
+      : { at: [along, dy * b], dir, out: [along, dy * (n - 3)] };
+  };
+  const exitClear = (port: Port, half: number): boolean => {
+    const [x, y] = port.out;
+    const [dx, dy] = directions[port.dir]!;
+    return (
+      grid.free(x, y, half) &&
+      grid.free(x - dx, y - dy, half) &&
+      exits.every((exit) => distance(exit, port.out) >= 4)
+    );
+  };
+  const mainExit = pick<ExitStyle>(random, core ? ["launch", "launch", "pad", "disc"] : ["launch", "launch", "plain", "disc", "pad"]);
+  const otherExit = pick<ExitStyle>(random, core ? ["disc", "pad", mainExit] : ["plain", "disc", mainExit]);
+
+  /** Runs one line from any open port to a free spot on the outer edge. */
+  const leave = (ports: readonly Port[], source?: Component): boolean => {
+    wanted += 1;
+    const options: { along: number; cost: number; exit: Port; from: Port; side: number }[] = [];
+    for (let side = 0; side < 4; side += 1) {
+      const span = side % 2 === 0 ? n : m;
+      for (let along = -span + 4; along <= span - 4; along += 1) {
+        const exit = exitPort(side, along);
+        if (!exitClear(exit, 1)) continue;
+        const room = Math.min(10, ...exits.map((other) => distance(other, exit.out)));
+        for (const from of openPorts(ports)) {
+          const turned = Math.abs(from.dir - side * 2);
+          const facing = Math.min(turned, 8 - turned) * 2.5;
+          const aside = Math.abs(along - from.out[side % 2 === 0 ? 1 : 0]);
+          const jog = facing === 0 && aside > 0 && aside < 3 ? 6 : 0;
+          options.push({ along, cost: distance(exit.out, from.out) + facing + jog + random() * 5 - room * 0.7, exit, from, side });
         }
       }
     }
-  }
-}
-
-/** Superconducting-chip look: serpentine resonators, couplers and flared launch pads. */
-function drawResonator({ c, depth: D, lw, pitch: p, random, sides }: Frame): void {
-  const along = chance(random, 0.5);
-  const fingers = pick(random, along ? [4, 5, 6] : [5, 7]);
-  const w = lw * 1.25;
-  const launcherFilled = chance(random, 0.35);
-  const coupler = pick(random, ["cross", "box", "ring"] as const);
-  const axis = pick(random, ["chips", "line", "none"] as const);
-  const diagonal = chance(random, 0.75);
-  const d0 = D * 0.16;
-  const d1 = D * 0.56;
-
-  for (const side of sides) {
-    const x0 = Math.max(p * 0.9, side.L * 0.2);
-    const x1 = Math.min(side.L + D * 0.1, x0 + D * 0.62);
-    const center = (x0 + x1) / 2;
-    let exit = center;
-    const points: Pt[] = [];
-    let radius: number;
-    if (along) {
-      const step = (d1 - d0) / (fingers - 1);
-      radius = step / 2;
-      points.push([center, 0], [center, d0]);
-      for (let j = 0; j < fingers; j += 1) {
-        const x = j % 2 === 0 ? x1 : x0;
-        points.push([x, d0 + j * step]);
-        if (j < fingers - 1) points.push([x, d0 + (j + 1) * step]);
-      }
-      points.pop();
-      points.push([center, d1], [center, D * 0.66]);
-    } else {
-      const step = (x1 - x0) / (fingers - 1);
-      radius = step / 2;
-      exit = x1;
-      points.push([x0, 0]);
-      for (let j = 0; j < fingers; j += 1) {
-        const x = x0 + j * step;
-        if (j > 0) points.push([x, j % 2 === 1 ? d1 : d0]);
-        if (j < fingers - 1) points.push([x, j % 2 === 0 ? d1 : d0]);
-      }
-      points.push([x1, D * 0.66]);
+    options.sort((p, q) => p.cost - q.cost);
+    for (const { along, exit, from, side } of options.slice(0, 6)) {
+      const cells = grid.route(from, exit, 1);
+      if (!cells) continue;
+      usedPorts.add(from);
+      if (source) linked.add(source);
+      exits.push(exit.out);
+      // The repeated line may reach the edge a few cells further along.
+      const way = random() < 0.5 ? 1 : -1;
+      const step = 2 + Math.floor(random() * 2);
+      const shifts = random() < irregular ? [way * step, -way * step, 0, 4, -4] : [0, 3, -3, 5, -5];
+      wirePair(from, exit, cells, random() < 0.72 ? mainExit : otherExit, shifts.map((shift) => twinPort(exitPort(side, along + shift))));
+      return true;
     }
-    side.line(points, w, radius);
-
-    // Coupler between the resonator and its launch pad.
-    const s = D * 0.045;
-    const mid = D * 0.66 + s;
-    if (coupler === "ring") side.ring(exit, mid, s);
-    else side.box(exit, mid, s * 2, s * 2, coupler === "box");
-    if (coupler === "cross") side.dot(exit, mid, s * 0.4);
-    const neck = D * 0.84;
-    side.line([[exit, mid + s], [exit, neck]], w);
-
-    // Flared launch pad at the outer edge.
-    const half = Math.min(D * 0.08, side.L + D - c * 2 - exit);
-    const flare: Pt[] = [[exit - w * 0.6, neck], [exit + w * 0.6, neck], [exit + half, D * 0.92], [exit + half, D], [exit - half, D], [exit - half, D * 0.92]];
-    side.outline(flare);
-    if (launcherFilled) side.box(exit, D * 0.96, half * 2, D * 0.08);
-
-    if (axis === "line") {
-      side.line([[0, 0], [0, D * 0.9]], lw);
-      side.dot(0, D * 0.9, s * 0.8);
-      side.ring(0, D * 0.9, s * 1.5);
-    } else if (axis === "chips") {
-      const size = Math.min(s * 1.7, x0 * 0.8);
-      for (let i = 0; i < 3; i += 1) side.box(0, D * 0.8 + (i - 1) * size * 1.6, size, size, i !== 1);
-    }
-  }
-  if (diagonal) {
-    const end = D - c * 2;
-    for (const side of sides.slice(0, 1)) {
-      side.line([[side.L, 0], [side.L + end, end]], w);
-      side.ring(side.L + end * 0.5, end * 0.5, D * 0.03);
-    }
-  }
-}
-
-/** Nested loops around the die, broken in the middle of every side by their feed lines. */
-function drawLoops({ c, depth: D, lw, pitch: p, random, sides }: Frame): void {
-  const shortest = Math.min(...sides.map((side) => side.L));
-  const count = Math.max(2, Math.min(12, Math.floor((shortest - p * 0.3) / p), Math.floor((D * 0.85) / Math.max(lw * 2.4, p * 0.7))));
-  const keep = pick(random, ["all", "pairs", "alternate", "alternate"] as const);
-  const chamfer = Math.min(0.94, Math.max(0.5, (D - c * 2 - lw * 2) / D)) * (0.82 + random() * 0.18);
-  const square = chance(random, 0.25) && c < D * 0.08;
-  const beads = chance(random, 0.6);
-  const r = Math.max(lw * 1.4, Math.min(p * 0.3, (D / count) * 0.32));
-  const first = D * 0.13;
-
-  for (const side of sides) {
-    for (let i = 0; i < count; i += 1) {
-      if (keep === "pairs" && i % 3 === 2) continue;
-      const d = first + ((D - first) * i) / (count - 1);
-      const gap = (count - 1 - i + 0.5) * p;
-      const m = square ? d : d * chamfer;
-      const bendAt = Math.max(gap + p * 0.3, side.L + 2 * m - d);
-      const fed = keep !== "alternate" || i % 2 === 0;
-      const run: Pt[] = [[bendAt, d], [side.L + m, m]];
-      if (fed) side.line([[gap, 0], [gap, d], ...run]);
-      else {
-        side.line([[gap, d], ...run]);
-        side.dot(gap, d, r);
-      }
-      if (beads && i % 2 === 1) side.dot((gap + bendAt) / 2, d, r);
-    }
-  }
-}
-
-const drawers: Record<SingleType, (frame: Frame) => void> = {
-  leadframe: drawLeadframe,
-  loops: drawLoops,
-  pads: drawPads,
-  resonator: drawResonator,
-  traces: drawTraces,
-};
-
-type CornerKind = "none" | "square" | "quad" | "target" | "package" | "outline";
-
-function drawCorner(side: Side, kind: CornerKind, depth: number, c: number, lw: number): void {
-  if (kind === "none") return;
-  const t = side.L + depth - c;
-  const d = depth - c;
-  const s = c * 0.86;
-  if (kind === "square") side.box(t, d, s * 2, s * 2);
-  else if (kind === "outline") {
-    side.box(t, d, s * 2, s * 2, false);
-    side.box(t, d, s * 0.9, s * 0.9);
-  } else if (kind === "target") {
-    side.ring(t, d, s);
-    side.ring(t, d, s * 0.6);
-    side.dot(t, d, s * 0.24);
-  } else if (kind === "quad") {
-    for (const x of [-1, 1]) for (const y of [-1, 1]) side.box(t + x * s * 0.6, d + y * s * 0.6, s * 0.8, s * 0.8);
-    side.line([[t - s, d], [t + s, d]]);
-    side.line([[t, d - s], [t, d + s]]);
-  } else {
-    drawPackage(side, t, d, s * 1.3, s * 1.2, false, lw);
-  }
-}
-
-/** Die drawn when the circuit sits on top of the center. */
-function drawCore(pen: Pen, cx: number, cy: number, a: number, b: number, lw: number, random: Random): void {
-  const rect = (scale: number): string => linePath(rectPoints(cx, cy, a * 2 * scale, b * 2 * scale), 0, true);
-  const motif = pick(random, ["lattice", "nested", "cross", "solid"] as const);
-  if (motif === "solid") {
-    pen.fill(rect(1));
-    return;
-  }
-  pen.stroke(lw * 1.4, rect(1));
-  if (motif === "nested") {
-    pen.stroke(lw, rect(0.72));
-    pen.fill(rect(0.42));
-  } else if (motif === "lattice") {
-    const step = Math.max(lw * 4, b / 4);
-    const cols = Math.max(1, Math.round((a * 1.5) / step));
-    const rows = Math.max(1, Math.round((b * 1.5) / step));
-    for (let i = 0; i < cols; i += 1) {
-      for (let j = 0; j < rows; j += 1) {
-        pen.fill(circlePath(cx + (i - (cols - 1) / 2) * step, cy + (j - (rows - 1) / 2) * step, Math.max(lw * 0.8, step * 0.13)));
-      }
-    }
-  } else {
-    const s = Math.min(a, b) * 0.36;
-    for (const x of [-1, 1]) for (const y of [-1, 1]) pen.fill(linePath(rectPoints(cx + x * s, cy + y * s, s * 1.2, s * 1.2), 0, true));
-    pen.stroke(lw, linePath([[cx - a * 0.8, cy], [cx + a * 0.8, cy]]));
-    pen.stroke(lw, linePath([[cx, cy - b * 0.8], [cx, cy + b * 0.8]]));
-  }
-}
-
-function drawScheme(
-  pen: Pen,
-  center: Pt,
-  a: number,
-  b: number,
-  depth: number,
-  type: SchemeTypeId,
-  lines: number,
-  weight: number,
-  random: Random,
-): void {
-  const [cx, cy] = center;
-  const ring = (halfA: number, halfB: number, ringDepth: number, kind: SingleType, corner: CornerKind): void => {
-    const pitch = (halfB * 2) / (lines + 0.7);
-    const lw = Math.min(weight, pitch * 0.4);
-    const sides = [
-      new Side(halfA, [
-        (t, d) => [cx + t, cy - halfB - d],
-        (t, d) => [cx - t, cy - halfB - d],
-        (t, d) => [cx + t, cy + halfB + d],
-        (t, d) => [cx - t, cy + halfB + d],
-      ], pen, lw),
-      new Side(halfB, [
-        (t, d) => [cx + halfA + d, cy + t],
-        (t, d) => [cx + halfA + d, cy - t],
-        (t, d) => [cx - halfA - d, cy + t],
-        (t, d) => [cx - halfA - d, cy - t],
-      ], pen, lw),
-    ];
-    const c = corner === "none" ? ringDepth * 0.03 : ringDepth * (0.11 + random() * 0.05);
-    drawers[kind]({ c, depth: ringDepth, lw, pitch, random, sides });
-    drawCorner(sides[0]!, corner, ringDepth, c, lw);
+    return false;
   };
-  const corner = pick<CornerKind>(random, ["square", "quad", "target", "package", "outline", "none"]);
-  if (type !== "mix") {
-    ring(a, b, depth, type, corner);
-    return;
+
+  if (core) {
+    coins.forEach((coin) => join(corePorts, coin));
+    snakes.forEach((snake, i) => {
+      const coin = coins[i];
+      if (!coin || random() < 0.5 || !join(coin.ports, snake, coin)) join(corePorts, snake);
+    });
+    snakes.forEach((snake) => leave(snake.ports, snake));
+    coins.forEach((coin) => leave(coin.ports, coin));
+    // Remaining center lines run straight out, so the ring stays evenly filled.
+    for (const port of openPorts(corePorts)) {
+      leave([port]);
+      wanted -= 0.6;
+    }
+  } else {
+    const [first, ...rest] = coins;
+    if (first) {
+      join(corePorts, first);
+      for (const coin of rest) {
+        if (openPorts(corePorts).length === 0 || !join(corePorts, coin)) join(first.ports, coin, first);
+      }
+    }
+    snakes.forEach((snake, i) => {
+      const order = coins.map((_, j) => coins[(i + j) % coins.length]!);
+      if (!order.some((coin) => join(coin.ports, snake, coin))) join(corePorts, snake);
+    });
+    snakes.forEach((snake) => leave(snake.ports, snake));
+    coins.forEach((coin) => leave(coin.ports, coin));
+    coins.slice(0, detail >= 3 ? 2 : 1).forEach((coin) => leave(coin.ports, coin));
+    if (openPorts(corePorts).length > 0) leave(corePorts);
   }
-  // Mix: one type close to the die, a frame line, and a different type around it.
-  const innerType = pick<SingleType>(random, ["traces", "leadframe", "loops", "pads"]);
-  const outerType = pick(
-    random,
-    (["traces", "leadframe", "pads", "resonator", "loops"] as const).filter((kind) => kind !== innerType),
-  );
-  const inner = depth * (0.4 + random() * 0.08);
-  const space = depth * 0.035;
-  ring(a, b, inner, innerType, "none");
-  const fa = a + inner + space;
-  const fb = b + inner + space;
-  pen.stroke(weight * 1.3, linePath(rectPoints(cx, cy, fa * 2, fb * 2), 0, true));
-  ring(fa, fb, depth - inner - space, outerType, corner);
+  for (const component of [...coins, ...snakes]) if (linked.has(component)) drawPair(component, false);
+
+  // One calm accent in the largest gap that is left.
+  for (let i = 0; i < (detail >= 7 ? 2 : 1); i += 1) {
+    const accent = addComponent({ kind: random() < 0.65 ? "trio" : "quad" }, tilted ? [DIAGONAL, -DIAGONAL] : upright);
+    if (accent) drawPair(accent, true);
+  }
+
+  const missing = coins.length + snakes.length - linked.size;
+  const score = made / Math.max(1, wanted) + Math.min(made, 8) * 0.04 - bends * 0.004 - detours * 0.3 - missing * 0.3 + (coins.length + snakes.length) * 0.08;
+  return { drawn, score, wires };
+}
+
+/** Layouts do not depend on color or line width, so those controls stay instant. */
+const layoutCache = new Map<string, Layout>();
+
+function bestLayout(area: Area, seed: string): Layout {
+  const key = JSON.stringify([area, seed]);
+  const cached = layoutCache.get(key);
+  if (cached) return cached;
+  let best = composeLayout(area, createRandom(hashString(`${seed}:0`)));
+  for (let attempt = 1; attempt < 10; attempt += 1) {
+    const layout = composeLayout(area, createRandom(hashString(`${seed}:${attempt}`)));
+    if (layout.score > best.score) best = layout;
+  }
+  if (layoutCache.size > 40) layoutCache.clear();
+  layoutCache.set(key, best);
+  return best;
+}
+
+function drawExit(pen: Pen, style: ExitStyle, points: readonly Pt[]): void {
+  const end = points[points.length - 1]!;
+  const before = points[points.length - 2]!;
+  const length = distance(end, before);
+  const ux = (end[0] - before[0]) / length;
+  const uy = (end[1] - before[1]) / length;
+  const back = (depth: number, across = 0): Pt => [
+    end[0] - ux * depth - uy * across,
+    end[1] - uy * depth + ux * across,
+  ];
+  const half = pen.lw / 2;
+  const stop = style === "plain" ? half : style === "launch" ? 2 : 1.1;
+  pen.line([...points.slice(0, -1), back(stop)], 0.5);
+  if (style === "launch") {
+    pen.polygon([back(3, half), back(0.9, 1.5), back(0, 1.5), back(0, -1.5), back(0.9, -1.5), back(3, -half)]);
+  } else if (style === "pad") pen.polygon([back(0, 1), back(2, 1), back(2, -1), back(0, -1)]);
+  else if (style === "disc") pen.disc(back(0.95), 0.95);
+}
+
+function drawCircuit(pen: Pen, area: Area, seed: string): void {
+  const layout = bestLayout(area, seed);
+  for (const { exit, points } of layout.wires) {
+    if (exit) drawExit(pen, exit, points);
+    else pen.line(points, 0.5);
+  }
+  for (const { after, component } of layout.drawn) drawComponent(pen, component, after);
 }
 
 export function buildSchemeModel(params: SchemeParams): WaferModel {
@@ -618,42 +655,38 @@ export function buildSchemeModel(params: SchemeParams): WaferModel {
   const aspect = params.center === "wide" ? 16 / 9 : 1;
   const onTop = params.placement === "top";
   const share = onTop ? 1 : Math.min(0.85, Math.max(0.1, params.centerSize / 100));
-  // Equal depth on all four sides; scale the whole figure to fit the canvas.
   const fit = params.size / 100;
+  // Equal depth around the center on all sides; the whole figure fits the canvas.
   const half = Math.min((height / 2) * fit, ((width / 2) * fit) / (aspect * share + 1 - share));
   const b = half * share;
   const a = b * aspect;
   const center: Pt = [width / 2, height / 2];
   const weight = params.weight * (Math.min(width, height) / 1080);
-  const lines = Math.max(4, Math.round(params.lines));
-  const random = (key: string): Random => createRandom(hashString(`scheme:${params.seed}:${params.type}:${key}`));
+  const detail = Math.max(1, Math.min(10, Math.round(params.detail)));
+  const { irregularity } = params;
 
+  const solid = linePath(box(center[0], center[1], a, b), 0, true);
   const sections: WaferSection[] = [
     {
       elementCount: 1,
       id: "center",
-      shapes: [{ d: linePath(rectPoints(center[0], center[1], a * 2, b * 2), 0, true), fill: params.centerColor, opacity: 1, stroke: null, strokeWidth: 0 }],
+      shapes: [{ d: solid, fill: params.centerColor, opacity: 1, stroke: null, strokeWidth: 0 }],
     },
   ];
-  const add = (id: string, pen: Pen): void => {
-    sections.push({ elementCount: pen.count, id, shapes: pen.shapes() });
-  };
+  const penFor = (color: string, cell: number): Pen => new Pen(color, center, cell, Math.min(weight / cell, 0.5));
   if (!onTop) {
-    const pen = new Pen(params.outsideColor);
-    const space = (half - b) * 0.04;
-    drawScheme(pen, center, a + space, b + space, half - b - space, params.type, lines, weight, random("outside"));
-    add("circuit-outside", pen);
+    const cell = half / (20 + detail);
+    const pen = penFor(params.outsideColor, cell);
+    const core: Pt = [a / cell, b / cell];
+    drawCircuit(pen, { a: (a + half - b) / cell, b: half / cell, core, detail, irregularity }, `outside:${params.seed}`);
+    sections.push(pen.section("circuit-outside"));
   }
   if (params.placement !== "outside") {
-    const pen = new Pen(params.insideColor);
-    const r = random("inside");
-    const edge = b * 0.92;
-    const coreB = edge * 0.3;
-    const coreA = a - (b - edge) - (edge - coreB);
-    const insideWeight = onTop ? weight : weight * 0.7;
-    drawCore(pen, center[0], center[1], coreA, coreB, insideWeight, r);
-    drawScheme(pen, center, coreA, coreB, edge - coreB, params.type, lines, insideWeight, r);
-    add("circuit-on-top", pen);
+    const cell = b / (onTop ? 17 + detail : 14);
+    const pen = penFor(params.insideColor, cell);
+    const insideDetail = onTop ? detail : Math.min(detail, 2);
+    drawCircuit(pen, { a: a / cell, b: b / cell, core: null, detail: insideDetail, irregularity }, `top:${params.seed}`);
+    sections.push(pen.section("circuit-on-top"));
   }
   return {
     elementCount: sections.reduce((total, section) => total + section.elementCount, 0),

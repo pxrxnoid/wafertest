@@ -38,17 +38,17 @@
       "matrix.spacing": 2,
       "matrix.offset": 3,
       "matrix.size": 84,
-      "test.type": "traces",
-      "test.placement": "outside",
+      "test.placement": "top",
       "test.center": "square",
-      "test.seed": 7,
-      "test.lines": 14,
-      "test.weight": 3,
+      "test.seed": 9,
+      "test.thickness": 12,
       "test.centerSize": 40,
       "test.size": 92,
       "test.centerColor": "#FF0000",
       "test.outsideColor": "#D9D9D9",
-      "test.insideColor": "#000000"
+      "test.insideColor": "#000000",
+      "test.detail": 4,
+      "test.irregularity": 50
     },
     "canvas": {
       "offset": {

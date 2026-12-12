@@ -10,7 +10,7 @@ import { circuitPaletteOptions, circuitPaletteSwatch, circuitStyleOptions } from
 import { paletteSwatchSrc } from "./wafer/swatches";
 import { matrixDirectionOptions, matrixPaletteOptions, matrixPaletteSwatch } from "./wafer/matrix-model";
 import { circuitDefaults, matrixDefaults, schemeDefaults } from "./wafer/pattern-model";
-import { schemeCenterOptions, schemePlacementOptions, schemeTypeOptions } from "./wafer/scheme-model";
+import { schemeCenterOptions, schemePlacementOptions } from "./wafer/scheme-model";
 import { waferDefaults } from "./wafer/wafer-model";
 import { waferPaletteOptions, waferPaletteSwatch } from "./wafer/wafer-palettes";
 
@@ -462,18 +462,6 @@ export const appSchema = defineToolcraft({
           },
           {
             controls: {
-              testType: {
-                ...liveOutput,
-                applicability: testOnly,
-                defaultValue: schemeDefaults.type,
-                description: "Circuit family drawn on every side. Mix nests one type inside another.",
-                keyframeable: false,
-                label: "Type",
-                options: schemeTypeOptions.map((option) => ({ ...option })),
-                orderRole: "mode",
-                target: "test.type",
-                type: "select",
-              },
               testPlacement: {
                 ...liveOutput,
                 applicability: testOnly,
@@ -502,7 +490,7 @@ export const appSchema = defineToolcraft({
                 ...liveOutput,
                 applicability: testOnly,
                 defaultValue: schemeDefaults.seed,
-                description: "Picks a different arrangement of the chosen type.",
+                description: "Generates a different circuit.",
                 label: "Variation",
                 max: 999,
                 min: 1,
@@ -512,19 +500,34 @@ export const appSchema = defineToolcraft({
                 target: "test.seed",
                 type: "slider",
               },
-              testLines: {
+              testDetail: {
                 ...liveOutput,
                 applicability: testOnly,
-                defaultValue: schemeDefaults.lines,
-                description: "Number of lines leaving the short side of the center; more lines pack closer together.",
-                label: "Lines",
-                max: 40,
-                min: 4,
+                defaultValue: schemeDefaults.detail,
+                description: "How many coins, snake lines and squares the circuit has.",
+                label: "Detail",
+                max: 10,
+                min: 1,
                 orderRole: "spatial",
                 sliderValueKind: "discrete",
                 step: 1,
-                target: "test.lines",
+                target: "test.detail",
                 type: "slider",
+              },
+              testIrregularity: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.irregularity,
+                description: "How often the two matching halves differ, such as lines leaving the edge in slightly different places.",
+                label: "Irregularity",
+                max: 100,
+                min: 0,
+                orderRole: "spatial",
+                sliderValueKind: "continuous",
+                step: 1,
+                target: "test.irregularity",
+                type: "slider",
+                unit: "%",
               },
               testWeight: {
                 ...liveOutput,
@@ -532,12 +535,12 @@ export const appSchema = defineToolcraft({
                 defaultValue: schemeDefaults.weight,
                 description: "Line thickness; capped so neighbouring lines never merge.",
                 label: "Thickness",
-                max: 12,
-                min: 1,
+                max: 16,
+                min: 2,
                 orderRole: "spatial",
                 sliderValueKind: "continuous",
                 step: 0.5,
-                target: "test.weight",
+                target: "test.thickness",
                 type: "slider",
                 unit: "px",
               },

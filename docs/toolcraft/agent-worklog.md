@@ -4,9 +4,18 @@
 
 Mode: product
 
-Active change: test-mode
+Active change: test-two-way
 
 ## Decision Trail
+
+### test-two-way
+
+- Entry type: focused
+- Change ID: test-two-way
+- Request: Test mode was too detailed and 4-way symmetry boring; wanted thicker lines, filled small squares, 2-way symmetry with small irregularities like the processor photo, one combined generator driven by the seed, no lead frame.
+- Changed owner: scheme-router.ts (octilinear A* router with clearance), scheme-model.ts (one composition: middle piece, snakes, coins, square clusters, routed wires, edge exits; repeated by half turn or mirror with shifted exits), Test Circuit settings (Type and Lines removed; Detail and Irregularity added).
+- Verification: Typecheck, build, browser view of about 30 variations, validity sweep over 162 parameter combinations.
+- Risks: Protected acceptance and delivery gates not run.
 
 ### test-mode
 
