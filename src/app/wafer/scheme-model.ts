@@ -11,6 +11,7 @@ import {
   drawComponent,
   identity,
   linePath,
+  makePort,
   partSize,
   Pen,
   PIN,
@@ -85,12 +86,13 @@ export type SchemeParams = Readonly<{
   show: SchemeShowId;
   size: number;
   squareSize: number;
+  symmetric: boolean;
   weight: number;
   width: number;
 }>;
 
 function composeLayout(area: Area, random: Random): Layout {
-  const { a, b, detail } = area;
+  const { a, b, core, detail } = area;
   const irregular = area.irregularity / 100;
   const m = Math.floor(a);
   const n = Math.floor(b);
@@ -129,7 +131,18 @@ function composeLayout(area: Area, random: Random): Layout {
     grid.markBox([component.x, component.y], [component.hw + 1, component.hh + 1], component.angle);
     centers.push([component.x, component.y]);
   };
-  if (random() < 0.4) {
+  if (core) {
+    grid.markBox([0, 0], [core[0] + 1, core[1] + 1]);
+    const spacing = detail >= 7 ? 3 : 4;
+    for (let side = 0; side < 4; side += 1) {
+      const count = Math.max(1, Math.floor((core[(side + 1) % 2]! * 2 - 2) / spacing));
+      for (let i = 0; i < count; i += 1) {
+        const offset = Math.round((i - (count - 1) / 2) * spacing);
+        const port = makePort(0, 0, 0, side, core[side % 2]!, offset);
+        if (sideOf(...port.out) >= 1) corePorts.push(port);
+      }
+    }
+  } else if (random() < 0.4) {
     const roomy = Math.min(m, n) >= 15;
     const most = Math.floor((turn && Math.abs(ax * ay) > 0.1 ? n * 1.15 : sideways ? m : n) / SNAKE_PITCH);
     let strokes = Math.max(4, Math.min(most, roomy ? 6 + Math.floor(random() * 4) : 5 + Math.floor(random() * 3)));
@@ -200,7 +213,7 @@ function composeLayout(area: Area, random: Random): Layout {
   const spread = Math.sqrt(a / b);
   const coinCount = Math.max(1, Math.round((1.2 + detail * 0.25) * spread));
   // Coils are the accent, not the filling: one pair at most by default, often none beside a coiled middle.
-  const coiled = corePorts.length === 1;
+  const coiled = !core && corePorts.length === 1;
   const snakeCount = Math.max(0, Math.round((detail * 0.22 + random() * 0.3) * spread) - (coiled ? 1 : 0));
   const snakes: Component[] = [];
   const coins: Component[] = [];
@@ -217,7 +230,7 @@ function composeLayout(area: Area, random: Random): Layout {
   const anchor: Pt = corePorts[0]?.out ?? [0, 0];
   for (let i = 0; i < coinCount; i += 1) {
     // The first coin sits next to the middle piece, like the couplers at the ends of a resonator.
-    const near = i === 0;
+    const near = !core && i === 0;
     const coin = addComponent({ kind: "coin", style: coinStyle }, coinAngles, (x, y) =>
       near ? -distance([x, y], anchor) * 1.2 : 0,
     );
@@ -287,8 +300,8 @@ function composeLayout(area: Area, random: Random): Layout {
       exits.every((exit) => distance(exit, port.out) >= 4)
     );
   };
-  const mainExit = pick<ExitStyle>(random, ["launch", "launch", "plain", "disc", "pad"]);
-  const otherExit = pick<ExitStyle>(random, ["plain", "disc", mainExit]);
+  const mainExit = pick<ExitStyle>(random, core ? ["launch", "launch", "pad", "disc"] : ["launch", "launch", "plain", "disc", "pad"]);
+  const otherExit = pick<ExitStyle>(random, core ? ["disc", "pad", mainExit] : ["plain", "disc", mainExit]);
 
   /** Runs one line from any open port to a free spot on the outer edge. */
   const leave = (ports: readonly Port[], source?: Component): boolean => {
@@ -326,21 +339,36 @@ function composeLayout(area: Area, random: Random): Layout {
     return false;
   };
 
-  const [first, ...rest] = coins;
-  if (first) {
-    join(corePorts, first);
-    for (const coin of rest) {
-      if (openPorts(corePorts).length === 0 || !join(corePorts, coin)) join(first.ports, coin, first);
+  if (core) {
+    coins.forEach((coin) => join(corePorts, coin));
+    snakes.forEach((snake, i) => {
+      const coin = coins[i];
+      if (!coin || random() < 0.5 || !join(coin.ports, snake, coin)) join(corePorts, snake);
+    });
+    snakes.forEach((snake) => leave(snake.ports, snake));
+    coins.forEach((coin) => leave(coin.ports, coin));
+    // Remaining center lines run straight out, so the ring stays evenly filled.
+    for (const port of openPorts(corePorts)) {
+      leave([port]);
+      wanted -= 0.6;
     }
+  } else {
+    const [first, ...rest] = coins;
+    if (first) {
+      join(corePorts, first);
+      for (const coin of rest) {
+        if (openPorts(corePorts).length === 0 || !join(corePorts, coin)) join(first.ports, coin, first);
+      }
+    }
+    snakes.forEach((snake, i) => {
+      const order = coins.map((_, j) => coins[(i + j) % coins.length]!);
+      if (!order.some((coin) => join(coin.ports, snake, coin))) join(corePorts, snake);
+    });
+    snakes.forEach((snake) => leave(snake.ports, snake));
+    coins.forEach((coin) => leave(coin.ports, coin));
+    coins.slice(0, detail >= 3 ? 2 : 1).forEach((coin) => leave(coin.ports, coin));
+    if (openPorts(corePorts).length > 0) leave(corePorts);
   }
-  snakes.forEach((snake, i) => {
-    const order = coins.map((_, j) => coins[(i + j) % coins.length]!);
-    if (!order.some((coin) => join(coin.ports, snake, coin))) join(corePorts, snake);
-  });
-  snakes.forEach((snake) => leave(snake.ports, snake));
-  coins.forEach((coin) => leave(coin.ports, coin));
-  coins.slice(0, detail >= 3 ? 2 : 1).forEach((coin) => leave(coin.ports, coin));
-  if (openPorts(corePorts).length > 0) leave(corePorts);
   for (const component of [...coins, ...snakes]) if (linked.has(component)) drawPair(component, false);
 
   // One calm accent in the largest gap that is left.
@@ -465,14 +493,21 @@ export function buildSchemeModel(params: SchemeParams): WaferModel {
     },
   ];
   const penFor = (color: string, cell: number): Pen => new Pen(color, center, cell, Math.min(weight / cell, board ? 0.42 : 0.5));
+  const freeLayout = (area: Area, layoutSeed: string): Layout =>
+    bestLayout(`${pattern}:${layoutSeed}:${JSON.stringify(area)}`, layoutSeed, board ? 5 : 10, (random) =>
+      board ? composeBoard(area, random) : composeLayout(area, random),
+    );
   if (!onTop) {
     const cell = half / (board ? 21 + detail * 1.25 : 20 + detail);
     const pen = penFor(params.outsideColor, cell);
     const core: Pt = [a / cell, b / cell];
     const depth = (half - b) / cell;
-    const layout = bestLayout(`outside:${seed}:${detail}:${core.map(num).join(":")}:${num(depth)}`, seed, 4, (random) =>
-      composeFrame(core, depth, pattern, detail, random),
-    );
+    const area: Area = { a: core[0] + depth, b: core[1] + depth, core, detail, irregularity };
+    const layout = params.symmetric
+      ? bestLayout(`frame:${seed}:${detail}:${core.map(num).join(":")}:${num(depth)}`, seed, 4, (random) =>
+          composeFrame(core, depth, pattern, detail, random),
+        )
+      : freeLayout(area, `outside:${params.seed}`);
     drawCircuit(pen, layout, show, scale);
     sections.push(pen.section("circuit-outside"));
   }
@@ -480,11 +515,8 @@ export function buildSchemeModel(params: SchemeParams): WaferModel {
     const cell = b / (board ? (onTop ? 19 + detail * 1.25 : 15) : onTop ? 17 + detail : 14);
     const pen = penFor(params.insideColor, cell);
     const insideDetail = onTop ? detail : Math.min(detail, 2);
-    const area: Area = { a: a / cell, b: b / cell, detail: insideDetail, irregularity };
-    const layout = bestLayout(`top:${seed}:${JSON.stringify(area)}`, `top:${params.seed}`, board ? 5 : 10, (random) =>
-      board ? composeBoard(area, random) : composeLayout(area, random),
-    );
-    drawCircuit(pen, layout, show, scale);
+    const area: Area = { a: a / cell, b: b / cell, core: null, detail: insideDetail, irregularity };
+    drawCircuit(pen, freeLayout(area, `top:${params.seed}`), show, scale);
     sections.push(pen.section("circuit-on-top"));
   }
   return {

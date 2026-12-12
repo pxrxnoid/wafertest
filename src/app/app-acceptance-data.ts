@@ -120,6 +120,7 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
           "test.placement",
           "test.show",
           "test.squareSize",
+          "test.symmetric",
           "test.center",
           "test.seed",
           "test.detail",
@@ -238,13 +239,18 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
         target: "test.pattern",
       },
       {
+        reason: "Symmetric switches the outside layout without changing which peer controls apply.",
+        role: "parameter",
+        target: "test.symmetric",
+      },
+      {
         affectedTargets: ["test.squareSize"],
         reason: "Show decides whether squares, coins and pads are drawn, so their size only applies when they are.",
         role: "branch",
         target: "test.show",
       },
       {
-        affectedTargets: ["test.irregularity", "test.centerSize", "test.outsideColor", "test.insideColor"],
+        affectedTargets: ["test.symmetric", "test.centerSize", "test.outsideColor", "test.insideColor"],
         reason: "Placement decides whether the outside and on-top circuits, and their colors, exist.",
         role: "branch",
         target: "test.placement",
@@ -257,7 +263,7 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     ],
     groupingReason: "Placement, center, detail and line settings together define one symmetric circuit figure.",
     id: "test",
-    targets: ["test.pattern", "test.placement", "test.show", "test.squareSize", "test.center", "test.seed", "test.detail", "test.irregularity", "test.thickness", "test.centerSize", "test.size", "test.centerColor", "test.outsideColor", "test.insideColor"],
+    targets: ["test.pattern", "test.placement", "test.show", "test.squareSize", "test.symmetric", "test.center", "test.seed", "test.detail", "test.irregularity", "test.thickness", "test.centerSize", "test.size", "test.centerColor", "test.outsideColor", "test.insideColor"],
     title: "Test Circuit",
   },
 ];

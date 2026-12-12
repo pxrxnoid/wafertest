@@ -298,6 +298,8 @@ export type Layout = Readonly<{
 }>;
 
 export type Area = Readonly<{
+  /** Solid middle the circuit starts from; null when the circuit sits on top of the center. */
+  core: Pt | null;
   /** Half width and half height in cells. */
   a: number;
   b: number;

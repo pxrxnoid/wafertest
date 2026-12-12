@@ -42,6 +42,7 @@
       "test.placement": "top",
       "test.show": "all",
       "test.squareSize": 100,
+      "test.symmetric": false,
       "test.center": "square",
       "test.seed": 9,
       "test.thickness": 12,

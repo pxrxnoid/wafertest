@@ -493,6 +493,16 @@ export const appSchema = defineToolcraft({
                 target: "test.placement",
                 type: "segmented",
               },
+              testSymmetric: {
+                ...liveOutput,
+                applicability: testOutside,
+                defaultValue: schemeDefaults.symmetric,
+                description: "Makes the outside circuit identical on all four sides. Off gives looser, more varied circuits.",
+                label: "Symmetric outside",
+                orderRole: "mode",
+                target: "test.symmetric",
+                type: "switch",
+              },
               testShow: {
                 ...liveOutput,
                 applicability: testOnly,
@@ -547,9 +557,9 @@ export const appSchema = defineToolcraft({
               },
               testIrregularity: {
                 ...liveOutput,
-                applicability: testInside,
+                applicability: testOnly,
                 defaultValue: schemeDefaults.irregularity,
-                description: "How often the two matching halves of the circuit on top differ. The outside circuit is always the same on all sides.",
+                description: "How often the two matching halves differ. A symmetric outside circuit ignores it.",
                 label: "Irregularity",
                 max: 100,
                 min: 0,

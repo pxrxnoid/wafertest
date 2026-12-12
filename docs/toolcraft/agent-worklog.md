@@ -4,9 +4,18 @@
 
 Mode: product
 
-Active change: test-outside-symmetric
+Active change: test-symmetric-switch
 
 ## Decision Trail
+
+### test-symmetric-switch
+
+- Entry type: focused
+- Change ID: test-symmetric-switch
+- Request: The 4-side outside layouts had too few variations; return the earlier outside circuits and make full symmetry a switch.
+- Changed owner: scheme-model.ts and scheme-board.ts (outside branches restored), Symmetric outside switch (off by default) selecting scheme-frame.ts.
+- Verification: Typecheck, build, browser view with the switch on and off for both patterns.
+- Risks: Protected acceptance and delivery gates not run.
 
 ### test-outside-symmetric
 
