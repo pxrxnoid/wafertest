@@ -4,9 +4,18 @@
 
 Mode: product
 
-Active change: test-show-size
+Active change: test-board
 
 ## Decision Trail
+
+### test-board
+
+- Entry type: focused
+- Change ID: test-board
+- Request: Too many coils; add a pattern inside Test mode that looks like the blue circuit-board photo.
+- Changed owner: scheme-board.ts (pin rows, pin blocks, parallel line bundles, 2-way symmetry), scheme-parts.ts (shared drawing parts split out of scheme-model.ts), Pattern switch in Test Circuit, fewer coils in the first pattern.
+- Verification: Typecheck, build, browser view of both patterns across variations and placements.
+- Risks: Protected acceptance and delivery gates not run.
 
 ### test-show-size
 

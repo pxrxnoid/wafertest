@@ -10,7 +10,7 @@ import { circuitPaletteOptions, circuitPaletteSwatch, circuitStyleOptions } from
 import { paletteSwatchSrc } from "./wafer/swatches";
 import { matrixDirectionOptions, matrixPaletteOptions, matrixPaletteSwatch } from "./wafer/matrix-model";
 import { circuitDefaults, matrixDefaults, schemeDefaults } from "./wafer/pattern-model";
-import { schemeCenterOptions, schemePlacementOptions, schemeShowOptions } from "./wafer/scheme-model";
+import { schemeCenterOptions, schemePatternOptions, schemePlacementOptions, schemeShowOptions } from "./wafer/scheme-model";
 import { waferDefaults } from "./wafer/wafer-model";
 import { waferPaletteOptions, waferPaletteSwatch } from "./wafer/wafer-palettes";
 
@@ -469,6 +469,18 @@ export const appSchema = defineToolcraft({
           },
           {
             controls: {
+              testPattern: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.pattern,
+                description: "Coils mixes coins, squares and a few snake lines. Board uses rows of pins joined by parallel lines.",
+                keyframeable: false,
+                label: "Pattern",
+                options: schemePatternOptions.map((option) => ({ ...option })),
+                orderRole: "mode",
+                target: "test.pattern",
+                type: "segmented",
+              },
               testPlacement: {
                 ...liveOutput,
                 applicability: testOnly,
@@ -523,7 +535,7 @@ export const appSchema = defineToolcraft({
                 ...liveOutput,
                 applicability: testOnly,
                 defaultValue: schemeDefaults.detail,
-                description: "How many coins, snake lines and squares the circuit has.",
+                description: "How many coins, pin rows, coils and squares the circuit has.",
                 label: "Detail",
                 max: 10,
                 min: 1,

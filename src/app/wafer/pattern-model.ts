@@ -1,6 +1,6 @@
 import { buildCircuitModel, isCircuitPaletteId, isCircuitStyleId } from "./circuit-model";
 import { buildMatrixModel, isMatrixDirectionId, isMatrixPaletteId } from "./matrix-model";
-import { buildSchemeModel, isSchemeCenterId, isSchemePlacementId, isSchemeShowId } from "./scheme-model";
+import { buildSchemeModel, isSchemeCenterId, isSchemePatternId, isSchemePlacementId, isSchemeShowId } from "./scheme-model";
 import { buildWaferModel, readWaferParams, type WaferModel } from "./wafer-model";
 
 export type PatternMode = "wafer" | "circuit" | "matrix" | "test";
@@ -28,6 +28,7 @@ export const patternValueTargets = [
   "matrix.spacing",
   "matrix.offset",
   "matrix.size",
+  "test.pattern",
   "test.placement",
   "test.show",
   "test.squareSize",
@@ -51,6 +52,7 @@ export const schemeDefaults = {
   detail: 4,
   irregularity: 50,
   outsideColor: "#D9D9D9",
+  pattern: "board" as const,
   placement: "top" as const,
   show: "all" as const,
   squareSize: 100,
@@ -100,6 +102,7 @@ export function buildPatternModel(
   const wafer = readWaferParams(read, size);
   const mode = read("scene.mode");
   if (mode === "test") {
+    const pattern = read("test.pattern");
     const placement = read("test.placement");
     const show = read("test.show");
     const center = read("test.center");
@@ -112,6 +115,7 @@ export function buildPatternModel(
       detail: readNumber(read, "test.detail", schemeDefaults.detail),
       irregularity: readNumber(read, "test.irregularity", schemeDefaults.irregularity),
       outsideColor: readColor(read, "test.outsideColor", schemeDefaults.outsideColor),
+      pattern: isSchemePatternId(pattern) ? pattern : schemeDefaults.pattern,
       placement: isSchemePlacementId(placement) ? placement : schemeDefaults.placement,
       seed: readNumber(read, "test.seed", schemeDefaults.seed),
       show: isSchemeShowId(show) ? show : schemeDefaults.show,

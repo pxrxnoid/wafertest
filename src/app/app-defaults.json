@@ -38,6 +38,7 @@
       "matrix.spacing": 2,
       "matrix.offset": 3,
       "matrix.size": 84,
+      "test.pattern": "board",
       "test.placement": "top",
       "test.show": "all",
       "test.squareSize": 100,
