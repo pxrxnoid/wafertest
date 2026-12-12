@@ -4,9 +4,19 @@
 
 Mode: product
 
-Active change: test-board
+Active change: test-outside-symmetric
 
 ## Decision Trail
+
+### test-outside-symmetric
+
+- Entry type: focused
+- Change ID: test-outside-symmetric
+- Request: The outside circuit should be more organized and symmetric on all sides; On top stays as it is.
+- Changed owner: scheme-frame.ts (half a side laid out once, mirrored to all four sides, shared corner mark), old outside branches removed from scheme-model.ts and scheme-board.ts, Irregularity shown only when a circuit sits on top.
+- Verification: Typecheck, build, browser view of both patterns with square and 16:9 centers.
+- Also: Lengths and route costs are now exact, because Math.hypot rounding made the same Variation differ between runs.
+- Risks: On top keeps its generator, but the exact costs give some Variation numbers a different circuit. Protected acceptance and delivery gates not run.
 
 ### test-board
 

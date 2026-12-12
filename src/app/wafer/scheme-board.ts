@@ -6,6 +6,7 @@ import {
   partSize,
   pick,
   place,
+  shuffle,
   simplify,
   type Area,
   type Component,
@@ -83,13 +84,11 @@ export function composeBoard(area: Area, random: Random): Layout {
     drawn.push({ after: identity, component }, { after: twin, component });
   };
 
-  /* The middle: the solid center itself, or a die drawn on top of it. */
-  const core: Pt = area.core ?? [Math.round(a * 0.3), Math.round(b * 0.26)];
+  /* A die in the middle. */
+  const core: Pt = [Math.round(a * 0.3), Math.round(b * 0.26)];
   grid.markBox([0, 0], [core[0] + 1, core[1] + 1]);
-  if (!area.core) {
-    const die: Part = { kind: "die", hh: core[1], hw: core[0], solid: random() < 0.6 };
-    drawn.push({ after: identity, component: createComponent(die, 0, 0, 0) });
-  }
+  const die: Part = { kind: "die", hh: core[1], hw: core[0], solid: random() < 0.6 };
+  drawn.push({ after: identity, component: createComponent(die, 0, 0, 0) });
 
   const wide = a > b * 1.2;
   const rowsAcross = wide || random() < 0.5;
@@ -206,11 +205,11 @@ export function composeBoard(area: Area, random: Random): Layout {
     return true;
   };
 
-  const edgeStyle: ExitStyle = area.core ? "dot" : pick(random, ["plain", "dot"] as const);
+  const edgeStyle: ExitStyle = pick(random, ["plain", "dot"] as const);
   const alongOf = (port: Port): number => (port.dir % 4 === 0 ? port.out[1] : port.out[0]);
   /** Sends neighbouring pins to the edge as one parallel bundle. */
   const toEdge = (ports: readonly Port[]): number => {
-    const shifts = [0, 4, -4, 7, -7, 10, -10].sort(() => random() - 0.5);
+    const shifts = shuffle(random, [0, 4, -4, 7, -7, 10, -10]);
     for (const shift of shifts) {
       const targets = ports.map((port) => exitAt(port.dir, alongOf(port) + shift));
       if (!targets.every((target) => clear(target, 1))) continue;
@@ -266,10 +265,10 @@ export function composeBoard(area: Area, random: Random): Layout {
         .slice(0, ports.length)
         .sort((p, q) => open.indexOf(p) - open.indexOf(q));
       // Pair in whichever order keeps the bundle untwisted.
-      const length = (list: readonly Port[]): number =>
-        list.reduce((sum, port, i) => sum + distance(port.out, ports[i]!.out) ** 2, 0);
+      const spread2 = (list: readonly Port[]): number =>
+        list.reduce((sum, port, i) => sum + distance(port.out, ports[i]!.out) * distance(port.out, ports[i]!.out), 0);
       const flipped = [...near].reverse();
-      const targets = length(flipped) < length(near) ? flipped : near;
+      const targets = spread2(flipped) < spread2(near) ? flipped : near;
       let count = 0;
       targets.forEach((target, i) => {
         if (connect(ports[i]!, target)) count += 1;

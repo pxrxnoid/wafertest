@@ -1,5 +1,5 @@
 import type { Port, Pt } from "./scheme-router";
-import { directionIndex, directions } from "./scheme-router";
+import { directionIndex, directions, length } from "./scheme-router";
 import { num, type WaferSection, type WaferShape } from "./wafer-model";
 
 /** Drawing surface and building blocks shared by the Test mode patterns; geometry is in grid cells. */
@@ -8,6 +8,16 @@ export type Random = () => number;
 export type Map2 = (p: Pt) => Pt;
 
 export const DIAGONAL = Math.PI / 4;
+
+/** Fisher-Yates; sorting with a random comparator is not repeatable. */
+export function shuffle<T>(random: Random, items: readonly T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [result[i], result[j]] = [result[j]!, result[i]!];
+  }
+  return result;
+}
 
 export function pick<T>(random: Random, items: readonly T[]): T {
   return items[Math.floor(random() * items.length)]!;
@@ -25,8 +35,8 @@ export function linePath(points: readonly Pt[], radius = 0, close = false): stri
     const p = points[i]!;
     const next = points[i + 1];
     const prev = points[i - 1]!;
-    const lenA = Math.hypot(p[0] - prev[0], p[1] - prev[1]);
-    const lenB = next ? Math.hypot(next[0] - p[0], next[1] - p[1]) : 0;
+    const lenA = length(p[0] - prev[0], p[1] - prev[1]);
+    const lenB = next ? length(next[0] - p[0], next[1] - p[1]) : 0;
     const r = Math.min(radius, lenA / 2, lenB / 2);
     if (!next || r < 0.01) {
       d += `L${at(p)}`;
@@ -174,7 +184,7 @@ export function makePort(x: number, y: number, angle: number, side: number, edge
   const heading = angle + (side * Math.PI) / 2;
   const dir = directionIndex(Math.cos(heading), Math.sin(heading));
   const [dx, dy] = directions[dir]!;
-  const step = Math.hypot(dx, dy);
+  const step = length(dx, dy);
   const reach = Math.floor((edge + 1) / step + 0.02) + 1;
   const ox = (-dy / step) * offset;
   const oy = (dx / step) * offset;
@@ -291,8 +301,6 @@ export type Area = Readonly<{
   /** Half width and half height in cells. */
   a: number;
   b: number;
-  /** Solid middle the circuit starts from; null when the circuit sits on top of the center. */
-  core: Pt | null;
   detail: number;
   irregularity: number;
 }>;
@@ -300,7 +308,7 @@ export type Area = Readonly<{
 export const identity: Map2 = (p) => p;
 
 export function distance(a: Pt, b: Pt): number {
-  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  return length(a[0] - b[0], a[1] - b[1]);
 }
 
 export function simplify(points: readonly Pt[]): Pt[] {

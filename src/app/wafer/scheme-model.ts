@@ -1,5 +1,6 @@
-import { directionIndex, directions, RouteGrid, type Port, type Pt } from "./scheme-router";
+import { directionIndex, directions, length, RouteGrid, type Port, type Pt } from "./scheme-router";
 import { composeBoard } from "./scheme-board";
+import { composeFrame } from "./scheme-frame";
 import {
   bodySize,
   box,
@@ -10,7 +11,6 @@ import {
   drawComponent,
   identity,
   linePath,
-  makePort,
   partSize,
   Pen,
   PIN,
@@ -28,7 +28,7 @@ import {
   type Random,
   type Wire,
 } from "./scheme-parts";
-import { createRandom, hashString, type WaferModel, type WaferSection } from "./wafer-model";
+import { createRandom, hashString, num, type WaferModel, type WaferSection } from "./wafer-model";
 
 /**
  * Test mode: a solid center with one bold circuit on top of it and/or around it.
@@ -90,7 +90,7 @@ export type SchemeParams = Readonly<{
 }>;
 
 function composeLayout(area: Area, random: Random): Layout {
-  const { a, b, core, detail } = area;
+  const { a, b, detail } = area;
   const irregular = area.irregularity / 100;
   const m = Math.floor(a);
   const n = Math.floor(b);
@@ -129,18 +129,7 @@ function composeLayout(area: Area, random: Random): Layout {
     grid.markBox([component.x, component.y], [component.hw + 1, component.hh + 1], component.angle);
     centers.push([component.x, component.y]);
   };
-  if (core) {
-    grid.markBox([0, 0], [core[0] + 1, core[1] + 1]);
-    const spacing = detail >= 7 ? 3 : 4;
-    for (let side = 0; side < 4; side += 1) {
-      const count = Math.max(1, Math.floor((core[(side + 1) % 2]! * 2 - 2) / spacing));
-      for (let i = 0; i < count; i += 1) {
-        const offset = Math.round((i - (count - 1) / 2) * spacing);
-        const port = makePort(0, 0, 0, side, core[side % 2]!, offset);
-        if (sideOf(...port.out) >= 1) corePorts.push(port);
-      }
-    }
-  } else if (random() < 0.4) {
+  if (random() < 0.4) {
     const roomy = Math.min(m, n) >= 15;
     const most = Math.floor((turn && Math.abs(ax * ay) > 0.1 ? n * 1.15 : sideways ? m : n) / SNAKE_PITCH);
     let strokes = Math.max(4, Math.min(most, roomy ? 6 + Math.floor(random() * 4) : 5 + Math.floor(random() * 3)));
@@ -211,7 +200,7 @@ function composeLayout(area: Area, random: Random): Layout {
   const spread = Math.sqrt(a / b);
   const coinCount = Math.max(1, Math.round((1.2 + detail * 0.25) * spread));
   // Coils are the accent, not the filling: one pair at most by default, often none beside a coiled middle.
-  const coiled = !core && corePorts.length === 1;
+  const coiled = corePorts.length === 1;
   const snakeCount = Math.max(0, Math.round((detail * 0.22 + random() * 0.3) * spread) - (coiled ? 1 : 0));
   const snakes: Component[] = [];
   const coins: Component[] = [];
@@ -228,7 +217,7 @@ function composeLayout(area: Area, random: Random): Layout {
   const anchor: Pt = corePorts[0]?.out ?? [0, 0];
   for (let i = 0; i < coinCount; i += 1) {
     // The first coin sits next to the middle piece, like the couplers at the ends of a resonator.
-    const near = !core && i === 0;
+    const near = i === 0;
     const coin = addComponent({ kind: "coin", style: coinStyle }, coinAngles, (x, y) =>
       near ? -distance([x, y], anchor) * 1.2 : 0,
     );
@@ -298,8 +287,8 @@ function composeLayout(area: Area, random: Random): Layout {
       exits.every((exit) => distance(exit, port.out) >= 4)
     );
   };
-  const mainExit = pick<ExitStyle>(random, core ? ["launch", "launch", "pad", "disc"] : ["launch", "launch", "plain", "disc", "pad"]);
-  const otherExit = pick<ExitStyle>(random, core ? ["disc", "pad", mainExit] : ["plain", "disc", mainExit]);
+  const mainExit = pick<ExitStyle>(random, ["launch", "launch", "plain", "disc", "pad"]);
+  const otherExit = pick<ExitStyle>(random, ["plain", "disc", mainExit]);
 
   /** Runs one line from any open port to a free spot on the outer edge. */
   const leave = (ports: readonly Port[], source?: Component): boolean => {
@@ -337,36 +326,21 @@ function composeLayout(area: Area, random: Random): Layout {
     return false;
   };
 
-  if (core) {
-    coins.forEach((coin) => join(corePorts, coin));
-    snakes.forEach((snake, i) => {
-      const coin = coins[i];
-      if (!coin || random() < 0.5 || !join(coin.ports, snake, coin)) join(corePorts, snake);
-    });
-    snakes.forEach((snake) => leave(snake.ports, snake));
-    coins.forEach((coin) => leave(coin.ports, coin));
-    // Remaining center lines run straight out, so the ring stays evenly filled.
-    for (const port of openPorts(corePorts)) {
-      leave([port]);
-      wanted -= 0.6;
+  const [first, ...rest] = coins;
+  if (first) {
+    join(corePorts, first);
+    for (const coin of rest) {
+      if (openPorts(corePorts).length === 0 || !join(corePorts, coin)) join(first.ports, coin, first);
     }
-  } else {
-    const [first, ...rest] = coins;
-    if (first) {
-      join(corePorts, first);
-      for (const coin of rest) {
-        if (openPorts(corePorts).length === 0 || !join(corePorts, coin)) join(first.ports, coin, first);
-      }
-    }
-    snakes.forEach((snake, i) => {
-      const order = coins.map((_, j) => coins[(i + j) % coins.length]!);
-      if (!order.some((coin) => join(coin.ports, snake, coin))) join(corePorts, snake);
-    });
-    snakes.forEach((snake) => leave(snake.ports, snake));
-    coins.forEach((coin) => leave(coin.ports, coin));
-    coins.slice(0, detail >= 3 ? 2 : 1).forEach((coin) => leave(coin.ports, coin));
-    if (openPorts(corePorts).length > 0) leave(corePorts);
   }
+  snakes.forEach((snake, i) => {
+    const order = coins.map((_, j) => coins[(i + j) % coins.length]!);
+    if (!order.some((coin) => join(coin.ports, snake, coin))) join(corePorts, snake);
+  });
+  snakes.forEach((snake) => leave(snake.ports, snake));
+  coins.forEach((coin) => leave(coin.ports, coin));
+  coins.slice(0, detail >= 3 ? 2 : 1).forEach((coin) => leave(coin.ports, coin));
+  if (openPorts(corePorts).length > 0) leave(corePorts);
   for (const component of [...coins, ...snakes]) if (linked.has(component)) drawPair(component, false);
 
   // One calm accent in the largest gap that is left.
@@ -394,15 +368,12 @@ function composeLayout(area: Area, random: Random): Layout {
 /** Layouts do not depend on color or line width, so those controls stay instant. */
 const layoutCache = new Map<string, Layout>();
 
-function bestLayout(area: Area, seed: string, pattern: SchemePatternId): Layout {
-  const key = JSON.stringify([area, seed, pattern]);
-  const compose = pattern === "board" ? composeBoard : composeLayout;
-  const attempts = pattern === "board" ? 5 : 10;
+function bestLayout(key: string, seed: string, attempts: number, compose: (random: Random) => Layout): Layout {
   const cached = layoutCache.get(key);
   if (cached) return cached;
-  let best = compose(area, createRandom(hashString(`${seed}:0`)));
+  let best = compose(createRandom(hashString(`${seed}:0`)));
   for (let attempt = 1; attempt < attempts; attempt += 1) {
-    const layout = compose(area, createRandom(hashString(`${seed}:${attempt}`)));
+    const layout = compose(createRandom(hashString(`${seed}:${attempt}`)));
     if (layout.score > best.score) best = layout;
   }
   if (layoutCache.size > 40) layoutCache.clear();
@@ -435,8 +406,7 @@ function drawExit(pen: Pen, style: ExitStyle, points: readonly Pt[], show: Schem
   else if (style === "dot") pen.disc(back(PIN), PIN * scale);
 }
 
-function drawCircuit(pen: Pen, area: Area, seed: string, pattern: SchemePatternId, show: SchemeShowId, scale: number): void {
-  const layout = bestLayout(area, seed, pattern);
+function drawCircuit(pen: Pen, layout: Layout, show: SchemeShowId, scale: number): void {
   for (const { exit, points } of layout.wires) {
     if (exit) drawExit(pen, exit, points, show, scale);
     else if (show !== "elements") pen.line(points, 0.5);
@@ -454,8 +424,10 @@ function drawCircuit(pen: Pen, area: Area, seed: string, pattern: SchemePatternI
         continue;
       }
       const [dx, dy] = directions[port.dir]!;
-      const step = Math.hypot(dx, dy);
-      const gap = component.hw - bodySize(component, scale);
+      const step = length(dx, dy);
+      // Lines meeting a diamond at its tip have further to go than lines meeting a flat side.
+      const tip = (port.dir % 2 === 1) !== (component.angle !== 0) ? Math.SQRT2 : 1;
+      const gap = (component.hw - bodySize(component, scale)) * tip;
       if (gap > 0) pen.line([after(port.at), after([port.at[0] - (dx / step) * gap, port.at[1] - (dy / step) * gap])], 0);
     }
   }
@@ -480,6 +452,7 @@ export function buildSchemeModel(params: SchemeParams): WaferModel {
   const weight = params.weight * (Math.min(width, height) / 1080);
   const detail = Math.max(1, Math.min(10, Math.round(params.detail)));
   const { irregularity, pattern, show } = params;
+  const seed = `${pattern}:${params.seed}`;
   const board = pattern === "board";
   const scale = Math.max(0.4, Math.min(1.3, params.squareSize / 100));
 
@@ -496,14 +469,22 @@ export function buildSchemeModel(params: SchemeParams): WaferModel {
     const cell = half / (board ? 21 + detail * 1.25 : 20 + detail);
     const pen = penFor(params.outsideColor, cell);
     const core: Pt = [a / cell, b / cell];
-    drawCircuit(pen, { a: (a + half - b) / cell, b: half / cell, core, detail, irregularity }, `outside:${params.seed}`, pattern, show, scale);
+    const depth = (half - b) / cell;
+    const layout = bestLayout(`outside:${seed}:${detail}:${core.map(num).join(":")}:${num(depth)}`, seed, 4, (random) =>
+      composeFrame(core, depth, pattern, detail, random),
+    );
+    drawCircuit(pen, layout, show, scale);
     sections.push(pen.section("circuit-outside"));
   }
   if (params.placement !== "outside") {
     const cell = b / (board ? (onTop ? 19 + detail * 1.25 : 15) : onTop ? 17 + detail : 14);
     const pen = penFor(params.insideColor, cell);
     const insideDetail = onTop ? detail : Math.min(detail, 2);
-    drawCircuit(pen, { a: a / cell, b: b / cell, core: null, detail: insideDetail, irregularity }, `top:${params.seed}`, pattern, show, scale);
+    const area: Area = { a: a / cell, b: b / cell, detail: insideDetail, irregularity };
+    const layout = bestLayout(`top:${seed}:${JSON.stringify(area)}`, `top:${params.seed}`, board ? 5 : 10, (random) =>
+      board ? composeBoard(area, random) : composeLayout(area, random),
+    );
+    drawCircuit(pen, layout, show, scale);
     sections.push(pen.section("circuit-on-top"));
   }
   return {

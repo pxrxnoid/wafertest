@@ -547,9 +547,9 @@ export const appSchema = defineToolcraft({
               },
               testIrregularity: {
                 ...liveOutput,
-                applicability: testOnly,
+                applicability: testInside,
                 defaultValue: schemeDefaults.irregularity,
-                description: "How often the two matching halves differ, such as lines leaving the edge in slightly different places.",
+                description: "How often the two matching halves of the circuit on top differ. The outside circuit is always the same on all sides.",
                 label: "Irregularity",
                 max: 100,
                 min: 0,

@@ -244,7 +244,7 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
         target: "test.show",
       },
       {
-        affectedTargets: ["test.centerSize", "test.outsideColor", "test.insideColor"],
+        affectedTargets: ["test.irregularity", "test.centerSize", "test.outsideColor", "test.insideColor"],
         reason: "Placement decides whether the outside and on-top circuits, and their colors, exist.",
         role: "branch",
         target: "test.placement",

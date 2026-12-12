@@ -13,6 +13,14 @@ export const directions: readonly Pt[] = [
   [1, -1],
 ];
 
+/**
+ * Exactly rounded, unlike Math.hypot, whose last digit can change between runs.
+ * Layout choices compare lengths, so a Variation number must always measure the same.
+ */
+export function length(x: number, y: number): number {
+  return Math.sqrt(x * x + y * y);
+}
+
 export function directionIndex(x: number, y: number): number {
   return ((Math.round((Math.atan2(y, x) * 4) / Math.PI) % 8) + 8) % 8;
 }
@@ -20,7 +28,10 @@ export function directionIndex(x: number, y: number): number {
 /** `at` is where the line touches its component, `out` the grid cell it first reaches, `dir` points away. */
 export type Port = Readonly<{ at: Pt; dir: number; out: Pt }>;
 
-const turnCosts = [0, 2.6, 5] as const;
+/** Whole-number costs (one cell = 1000) keep every comparison exact, so routes are repeatable. */
+const CELL = 1000;
+const DIAGONAL_CELL = 1414;
+const turnCosts = [0, 2600, 5000] as const;
 
 function turnBetween(a: number, b: number): number {
   const turn = Math.abs(a - b);
@@ -70,7 +81,7 @@ class Queue {
 export class RouteGrid {
   private readonly cols: number;
   private readonly occupied: Uint8Array;
-  private readonly soft: Float32Array;
+  private readonly soft: Int32Array;
 
   /** Cells run from -m..m and -n..n around the middle of the figure. */
   constructor(
@@ -80,7 +91,7 @@ export class RouteGrid {
   ) {
     this.cols = m * 2 + 1;
     this.occupied = new Uint8Array(this.cols * (n * 2 + 1));
-    this.soft = new Float32Array(this.occupied.length);
+    this.soft = new Int32Array(this.occupied.length);
   }
 
   private index(x: number, y: number): number {
@@ -106,7 +117,7 @@ export class RouteGrid {
   ): void {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    const reach = Math.ceil(Math.hypot(hw, hh));
+    const reach = Math.ceil(length(hw, hh));
     for (let y = Math.floor(cy - reach); y <= cy + reach + 1; y += 1) {
       for (let x = Math.floor(cx - reach); x <= cx + reach + 1; x += 1) {
         const u = (x - cx) * cos + (y - cy) * sin;
@@ -133,7 +144,7 @@ export class RouteGrid {
   /** Keeps other lines from parking in front of a port. */
   protect(port: Port, cost: number): void {
     this.visit(port.out, [1, 1], 0, (x, y) => {
-      if (this.inside(x, y)) this.soft[this.index(x, y)]! += cost;
+      if (this.inside(x, y)) this.soft[this.index(x, y)]! += cost * CELL;
     });
   }
 
@@ -146,14 +157,14 @@ export class RouteGrid {
     const [gx, gy] = b.out;
     if (!this.free(a.out[0], a.out[1], half) || !this.free(gx, gy, half)) return null;
     const size = this.occupied.length * 8;
-    const best = new Float32Array(size).fill(Infinity);
+    const best = new Int32Array(size).fill(2 ** 30);
     const from = new Int32Array(size).fill(-1);
     const closed = new Uint8Array(size);
     const queue = new Queue();
     const guess = (x: number, y: number): number => {
       const dx = Math.abs(x - gx);
       const dy = Math.abs(y - gy);
-      return Math.max(dx, dy) + 0.4142 * Math.min(dx, dy);
+      return Math.max(dx, dy) * CELL + (DIAGONAL_CELL - CELL) * Math.min(dx, dy);
     };
     const cellAt = (cell: number): Pt => [(cell % this.cols) - this.m, Math.floor(cell / this.cols) - this.n];
     const start = this.index(a.out[0], a.out[1]) * 8 + a.dir;
@@ -189,7 +200,7 @@ export class RouteGrid {
         const nextCell = this.index(nx, ny);
         const target = nextCell * 8 + next;
         if (closed[target]) continue;
-        const step = stay ? 0 : (next % 2 === 1 ? 1.4142 : 1) + this.soft[nextCell]!;
+        const step = stay ? 0 : (next % 2 === 1 ? DIAGONAL_CELL : CELL) + this.soft[nextCell]!;
         const cost = best[state]! + step + turnCosts[turn as 0 | 1 | 2];
         if (cost < best[target]!) {
           best[target] = cost;
