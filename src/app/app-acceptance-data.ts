@@ -117,6 +117,8 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
           "matrix.offset",
           "matrix.size",
           "test.placement",
+          "test.show",
+          "test.squareSize",
           "test.center",
           "test.seed",
           "test.detail",
@@ -230,6 +232,12 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     entityId: "test",
     finiteSelectors: [
       {
+        affectedTargets: ["test.squareSize"],
+        reason: "Show decides whether squares, coins and pads are drawn, so their size only applies when they are.",
+        role: "branch",
+        target: "test.show",
+      },
+      {
         affectedTargets: ["test.centerSize", "test.outsideColor", "test.insideColor"],
         reason: "Placement decides whether the outside and on-top circuits, and their colors, exist.",
         role: "branch",
@@ -243,7 +251,7 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     ],
     groupingReason: "Placement, center, detail and line settings together define one symmetric circuit figure.",
     id: "test",
-    targets: ["test.placement", "test.center", "test.seed", "test.detail", "test.irregularity", "test.thickness", "test.centerSize", "test.size", "test.centerColor", "test.outsideColor", "test.insideColor"],
+    targets: ["test.placement", "test.show", "test.squareSize", "test.center", "test.seed", "test.detail", "test.irregularity", "test.thickness", "test.centerSize", "test.size", "test.centerColor", "test.outsideColor", "test.insideColor"],
     title: "Test Circuit",
   },
 ];

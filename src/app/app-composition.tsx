@@ -41,6 +41,7 @@ function randomValues(): Record<string, unknown> {
     "test.irregularity": between(25, 80),
     "test.placement": pick(schemePlacementOptions),
     "test.seed": between(1, 999),
+    "test.squareSize": between(80, 125),
     "test.thickness": between(10, 14),
     "layout.gap": between(0, 64),
     "layout.scale": between(30, 400),

@@ -1,6 +1,6 @@
 import { buildCircuitModel, isCircuitPaletteId, isCircuitStyleId } from "./circuit-model";
 import { buildMatrixModel, isMatrixDirectionId, isMatrixPaletteId } from "./matrix-model";
-import { buildSchemeModel, isSchemeCenterId, isSchemePlacementId } from "./scheme-model";
+import { buildSchemeModel, isSchemeCenterId, isSchemePlacementId, isSchemeShowId } from "./scheme-model";
 import { buildWaferModel, readWaferParams, type WaferModel } from "./wafer-model";
 
 export type PatternMode = "wafer" | "circuit" | "matrix" | "test";
@@ -29,6 +29,8 @@ export const patternValueTargets = [
   "matrix.offset",
   "matrix.size",
   "test.placement",
+  "test.show",
+  "test.squareSize",
   "test.center",
   "test.centerSize",
   "test.seed",
@@ -50,6 +52,8 @@ export const schemeDefaults = {
   irregularity: 50,
   outsideColor: "#D9D9D9",
   placement: "top" as const,
+  show: "all" as const,
+  squareSize: 100,
   seed: 9,
   size: 92,
   weight: 12,
@@ -97,6 +101,7 @@ export function buildPatternModel(
   const mode = read("scene.mode");
   if (mode === "test") {
     const placement = read("test.placement");
+    const show = read("test.show");
     const center = read("test.center");
     return buildSchemeModel({
       center: isSchemeCenterId(center) ? center : schemeDefaults.center,
@@ -109,6 +114,8 @@ export function buildPatternModel(
       outsideColor: readColor(read, "test.outsideColor", schemeDefaults.outsideColor),
       placement: isSchemePlacementId(placement) ? placement : schemeDefaults.placement,
       seed: readNumber(read, "test.seed", schemeDefaults.seed),
+      show: isSchemeShowId(show) ? show : schemeDefaults.show,
+      squareSize: readNumber(read, "test.squareSize", schemeDefaults.squareSize),
       size: readNumber(read, "test.size", schemeDefaults.size),
       weight: readNumber(read, "test.thickness", schemeDefaults.weight),
       width: size.width,

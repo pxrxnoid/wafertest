@@ -17,6 +17,7 @@ import {
 
 export type SchemePlacementId = "outside" | "top" | "both";
 export type SchemeCenterId = "square" | "wide";
+export type SchemeShowId = "all" | "lines" | "elements";
 
 export const schemePlacementOptions: readonly { label: string; value: SchemePlacementId }[] = [
   { label: "Outside", value: "outside" },
@@ -27,7 +28,14 @@ export const schemeCenterOptions: readonly { label: string; value: SchemeCenterI
   { label: "Square", value: "square" },
   { label: "16:9", value: "wide" },
 ];
+export const schemeShowOptions: readonly { label: string; value: SchemeShowId }[] = [
+  { label: "All", value: "all" },
+  { label: "Lines", value: "lines" },
+  { label: "Elements", value: "elements" },
+];
 
+export const isSchemeShowId = (value: unknown): value is SchemeShowId =>
+  schemeShowOptions.some((option) => option.value === value);
 export const isSchemePlacementId = (value: unknown): value is SchemePlacementId =>
   schemePlacementOptions.some((option) => option.value === value);
 export const isSchemeCenterId = (value: unknown): value is SchemeCenterId =>
@@ -44,7 +52,9 @@ export type SchemeParams = Readonly<{
   outsideColor: string;
   placement: SchemePlacementId;
   seed: number;
+  show: SchemeShowId;
   size: number;
+  squareSize: number;
   weight: number;
   width: number;
 }>;
@@ -232,8 +242,15 @@ function createComponent(part: Part, x: number, y: number, angle: number): Compo
   return { angle, hh, hw, part, ports, x, y };
 }
 
-function drawComponent(pen: Pen, component: Component, after: Map2): void {
-  const { angle, hh, hw, part, x, y } = component;
+/** Drawn half size; the big chip grows half as fast so it never reaches the lines around it. */
+function bodySize(component: Component, scale: number): number {
+  return component.hw * (component.part.kind === "chip" ? 1 + (scale - 1) / 2 : scale);
+}
+
+function drawComponent(pen: Pen, component: Component, after: Map2, scale: number): void {
+  const { angle, hh, part, x, y } = component;
+  const hw = part.kind === "snake" ? component.hw : bodySize(component, scale);
+  const k = hw / component.hw;
   const local = place(x, y, angle);
   const map: Map2 = (p) => after(local(p));
   const square = (u: number, v: number, half: number, hole = false): void =>
@@ -267,18 +284,18 @@ function drawComponent(pen: Pen, component: Component, after: Map2): void {
       // Only this one large square is ever outlined; everything small is solid.
       if (part.style === "quad") {
         pen.line(box(0, 0, hw - pen.lw * 0.6).map(map), 0, pen.lw * 1.2, true);
-        grid2(1.35, 0.95);
+        grid2(1.35 * k, 0.95 * k);
         return;
       }
       square(0, 0, hw);
       if (part.style === "coin") eye(hw * 0.62, hw * 0.34);
-      else grid2(1.4, 0.95, true);
+      else grid2(1.4 * k, 0.95 * k, true);
       return;
     case "trio":
-      for (const u of [-1, 0, 1]) square(u * 2.6, 0, 0.9);
+      for (const u of [-1, 0, 1]) square(u * 2.6 * (k > 1 ? 1 + (k - 1) / 4 : k), 0, 0.9 * k);
       return;
     case "quad":
-      grid2(1.2, 0.9);
+      grid2(1.2 * k, 0.9 * k);
   }
 }
 
@@ -287,7 +304,14 @@ function drawComponent(pen: Pen, component: Component, after: Map2): void {
 type ExitStyle = "launch" | "pad" | "disc" | "plain";
 type Wire = Readonly<{ exit?: ExitStyle; points: readonly Pt[] }>;
 type Drawn = Readonly<{ after: Map2; component: Component }>;
-type Layout = Readonly<{ drawn: readonly Drawn[]; score: number; wires: readonly Wire[] }>;
+/** Where a wire meets a component; bridges the gap when the component is drawn smaller. */
+type Link = Drawn & Readonly<{ port: Port }>;
+type Layout = Readonly<{
+  drawn: readonly Drawn[];
+  links: readonly Link[];
+  score: number;
+  wires: readonly Wire[];
+}>;
 
 type Area = Readonly<{
   /** Half width and half height in cells. */
@@ -344,6 +368,7 @@ function composeLayout(area: Area, random: Random): Layout {
   const exits: Pt[] = [];
   const usedPorts = new Set<Port>();
   const linked = new Set<Component>();
+  const lostTwins = new Set<Port>();
   let wanted = 0;
   let made = 0;
   let bends = 0;
@@ -486,6 +511,7 @@ function composeLayout(area: Area, random: Random): Layout {
       return;
     }
     made -= 0.8;
+    lostTwins.add(from).add(to);
   };
   const openPorts = (ports: readonly Port[]): Port[] => ports.filter((port) => !usedPorts.has(port));
   const join = (fromPorts: readonly Port[], target: Component, source?: Component): boolean => {
@@ -599,9 +625,20 @@ function composeLayout(area: Area, random: Random): Layout {
     if (accent) drawPair(accent, true);
   }
 
+  const links: Link[] = [];
+  const bodies = [...drawn.filter(({ after }) => after === identity).map(({ component }) => component)];
+  for (const component of bodies) {
+    if (component.part.kind === "snake") continue;
+    for (const port of component.ports) {
+      if (!usedPorts.has(port)) continue;
+      links.push({ after: identity, component, port });
+      if (!lostTwins.has(port)) links.push({ after: twin, component, port });
+    }
+  }
+
   const missing = coins.length + snakes.length - linked.size;
   const score = made / Math.max(1, wanted) + Math.min(made, 8) * 0.04 - bends * 0.004 - detours * 0.3 - missing * 0.3 + (coins.length + snakes.length) * 0.08;
-  return { drawn, score, wires };
+  return { drawn, links, score, wires };
 }
 
 /** Layouts do not depend on color or line width, so those controls stay instant. */
@@ -621,7 +658,7 @@ function bestLayout(area: Area, seed: string): Layout {
   return best;
 }
 
-function drawExit(pen: Pen, style: ExitStyle, points: readonly Pt[]): void {
+function drawExit(pen: Pen, style: ExitStyle, points: readonly Pt[], show: SchemeShowId, scale: number): void {
   const end = points[points.length - 1]!;
   const before = points[points.length - 2]!;
   const length = distance(end, before);
@@ -632,21 +669,47 @@ function drawExit(pen: Pen, style: ExitStyle, points: readonly Pt[]): void {
     end[1] - uy * depth + ux * across,
   ];
   const half = pen.lw / 2;
-  const stop = style === "plain" ? half : style === "launch" ? 2 : 1.1;
-  pen.line([...points.slice(0, -1), back(stop)], 0.5);
+  const bare = style === "plain" || show === "lines";
+  const stop = bare ? half : (style === "launch" ? 1.5 : 1) * Math.min(1, scale);
+  if (show !== "elements") pen.line([...points.slice(0, -1), back(stop)], 0.5);
+  if (bare) return;
+  const tip = Math.min(3, 3 * scale);
+  const wing = 1.5 * scale;
+  const base = 0.9 * scale;
   if (style === "launch") {
-    pen.polygon([back(3, half), back(0.9, 1.5), back(0, 1.5), back(0, -1.5), back(0.9, -1.5), back(3, -half)]);
-  } else if (style === "pad") pen.polygon([back(0, 1), back(2, 1), back(2, -1), back(0, -1)]);
-  else if (style === "disc") pen.disc(back(0.95), 0.95);
+    pen.polygon([back(tip, half), back(base, wing), back(0, wing), back(0, -wing), back(base, -wing), back(tip, -half)]);
+  } else if (style === "pad") pen.polygon([back(0, scale), back(2 * scale, scale), back(2 * scale, -scale), back(0, -scale)]);
+  else if (style === "disc") pen.disc(back(0.95 * scale), 0.95 * scale);
 }
 
-function drawCircuit(pen: Pen, area: Area, seed: string): void {
+function drawCircuit(pen: Pen, area: Area, seed: string, show: SchemeShowId, scale: number): void {
   const layout = bestLayout(area, seed);
   for (const { exit, points } of layout.wires) {
-    if (exit) drawExit(pen, exit, points);
-    else pen.line(points, 0.5);
+    if (exit) drawExit(pen, exit, points, show, scale);
+    else if (show !== "elements") pen.line(points, 0.5);
   }
-  for (const { after, component } of layout.drawn) drawComponent(pen, component, after);
+  if (show !== "elements") {
+    for (const { after, component, port } of layout.links) {
+      if (show === "lines") {
+        // Without the coin or chip its lines meet inside instead of leaving a hole;
+        // an upright chip has two lines per side, which join pairwise at its inner corners.
+        const paired = component.part.kind === "chip" && component.angle === 0;
+        const inner: Pt = paired
+          ? [Math.sign(port.at[0]) * 2, Math.sign(port.at[1]) * 2]
+          : [component.x, component.y];
+        pen.line([after(port.at), after(inner)], 0);
+        continue;
+      }
+      const [dx, dy] = directions[port.dir]!;
+      const step = Math.hypot(dx, dy);
+      const gap = component.hw - bodySize(component, scale);
+      if (gap > 0) pen.line([after(port.at), after([port.at[0] - (dx / step) * gap, port.at[1] - (dy / step) * gap])], 0);
+    }
+  }
+  for (const { after, component } of layout.drawn) {
+    const isLine = component.part.kind === "snake";
+    if (show === "all" || isLine === (show === "lines")) drawComponent(pen, component, after, scale);
+  }
 }
 
 export function buildSchemeModel(params: SchemeParams): WaferModel {
@@ -663,7 +726,8 @@ export function buildSchemeModel(params: SchemeParams): WaferModel {
   const center: Pt = [width / 2, height / 2];
   const weight = params.weight * (Math.min(width, height) / 1080);
   const detail = Math.max(1, Math.min(10, Math.round(params.detail)));
-  const { irregularity } = params;
+  const { irregularity, show } = params;
+  const scale = Math.max(0.4, Math.min(1.3, params.squareSize / 100));
 
   const solid = linePath(box(center[0], center[1], a, b), 0, true);
   const sections: WaferSection[] = [
@@ -678,14 +742,14 @@ export function buildSchemeModel(params: SchemeParams): WaferModel {
     const cell = half / (20 + detail);
     const pen = penFor(params.outsideColor, cell);
     const core: Pt = [a / cell, b / cell];
-    drawCircuit(pen, { a: (a + half - b) / cell, b: half / cell, core, detail, irregularity }, `outside:${params.seed}`);
+    drawCircuit(pen, { a: (a + half - b) / cell, b: half / cell, core, detail, irregularity }, `outside:${params.seed}`, show, scale);
     sections.push(pen.section("circuit-outside"));
   }
   if (params.placement !== "outside") {
     const cell = b / (onTop ? 17 + detail : 14);
     const pen = penFor(params.insideColor, cell);
     const insideDetail = onTop ? detail : Math.min(detail, 2);
-    drawCircuit(pen, { a: a / cell, b: b / cell, core: null, detail: insideDetail, irregularity }, `top:${params.seed}`);
+    drawCircuit(pen, { a: a / cell, b: b / cell, core: null, detail: insideDetail, irregularity }, `top:${params.seed}`, show, scale);
     sections.push(pen.section("circuit-on-top"));
   }
   return {

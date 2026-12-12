@@ -10,7 +10,7 @@ import { circuitPaletteOptions, circuitPaletteSwatch, circuitStyleOptions } from
 import { paletteSwatchSrc } from "./wafer/swatches";
 import { matrixDirectionOptions, matrixPaletteOptions, matrixPaletteSwatch } from "./wafer/matrix-model";
 import { circuitDefaults, matrixDefaults, schemeDefaults } from "./wafer/pattern-model";
-import { schemeCenterOptions, schemePlacementOptions } from "./wafer/scheme-model";
+import { schemeCenterOptions, schemePlacementOptions, schemeShowOptions } from "./wafer/scheme-model";
 import { waferDefaults } from "./wafer/wafer-model";
 import { waferPaletteOptions, waferPaletteSwatch } from "./wafer/wafer-palettes";
 
@@ -34,6 +34,13 @@ const testInside = {
   all: [
     { equals: "test", target: "scene.mode" },
     { notEquals: "outside", target: "test.placement" },
+  ],
+  mode: "conditional",
+} as const;
+const testElements = {
+  all: [
+    { equals: "test", target: "scene.mode" },
+    { notEquals: "lines", target: "test.show" },
   ],
   mode: "conditional",
 } as const;
@@ -474,6 +481,18 @@ export const appSchema = defineToolcraft({
                 target: "test.placement",
                 type: "segmented",
               },
+              testShow: {
+                ...liveOutput,
+                applicability: testOnly,
+                defaultValue: schemeDefaults.show,
+                description: "Draws the whole circuit, only its lines, or only the squares, coins and pads.",
+                keyframeable: false,
+                label: "Show",
+                options: schemeShowOptions.map((option) => ({ ...option })),
+                orderRole: "mode",
+                target: "test.show",
+                type: "segmented",
+              },
               testCenter: {
                 ...liveOutput,
                 applicability: testOnly,
@@ -543,6 +562,21 @@ export const appSchema = defineToolcraft({
                 target: "test.thickness",
                 type: "slider",
                 unit: "px",
+              },
+              testSquareSize: {
+                ...liveOutput,
+                applicability: testElements,
+                defaultValue: schemeDefaults.squareSize,
+                description: "Scales the squares, coins and edge pads without moving the circuit.",
+                label: "Square size",
+                max: 130,
+                min: 40,
+                orderRole: "spatial",
+                sliderValueKind: "continuous",
+                step: 1,
+                target: "test.squareSize",
+                type: "slider",
+                unit: "%",
               },
               testCenterSize: {
                 ...liveOutput,

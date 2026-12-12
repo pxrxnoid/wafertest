@@ -4,9 +4,18 @@
 
 Mode: product
 
-Active change: test-two-way
+Active change: test-show-size
 
 ## Decision Trail
+
+### test-show-size
+
+- Entry type: focused
+- Change ID: test-show-size
+- Request: Test mode options for only lines or only elements, and a size slider for the squares.
+- Changed owner: scheme-model.ts (Show filter, scaled bodies with bridging stubs on an unchanged layout), Test Circuit settings (Show, Square size).
+- Verification: Typecheck, build, browser view of each Show option and both size extremes.
+- Risks: Square size stops at 130% so parts keep clear of neighbouring lines. Protected acceptance and delivery gates not run.
 
 ### test-two-way
 
